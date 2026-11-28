@@ -126,14 +126,20 @@ async function main() {
     p.shadow = new Graphics().ellipse(6, 0, 28, 9).fill({ color: 0x3c4678, alpha: 0.25 });
     if (mine) { p.mark = new Graphics().ellipse(0, 0, 36, 12).fill({ color: 0xffd65a, alpha: 0.55 }); under.addChild(p.mark); }
     under.addChild(p.shadow); layer.addChild(p.sprite);
-    p.emoText = new Text({ text: '', style: { fontSize: 30 } }); p.emoText.anchor.set(0.5, 1);
+    // 감정표현은 항상 말풍선 안에 띄운다(말풍선 + 꼬리, 아래쪽 꼭짓점이 머리 위를 가리킴).
+    p.emoBox = new Container(); p.emoBox.visible = false;
+    const bubble = new Graphics()
+      .roundRect(-28, -54, 56, 46, 16).fill({ color: 0xffffff, alpha: 0.96 }).stroke({ color: 0x5b3a2a, alpha: 0.25, width: 2 })
+      .poly([-8, -9, 8, -9, 0, 0]).fill({ color: 0xffffff, alpha: 0.96 });
+    p.emoText = new Text({ text: '', style: { fontSize: 28 } }); p.emoText.anchor.set(0.5, 0.5); p.emoText.position.set(0, -31);
+    p.emoBox.addChild(bubble, p.emoText);
     p.tag = new Text({ text: '', style: { fontSize: 15, fontWeight: '800', fill: 0x5b3a2a, stroke: { color: 0xffffff, width: 4 } } }); p.tag.anchor.set(0.5, 1); p.tag.visible = false;
-    top.addChild(p.emoText, p.tag);
+    top.addChild(p.emoBox, p.tag);
     pets.set(session, p); return p;
   }
   function dropPet(session) {
     const p = pets.get(session); if (!p) return;
-    p.sprite.destroy(); p.shadow.destroy(); p.emoText.destroy(); p.tag.destroy(); if (p.mark) p.mark.destroy();
+    p.sprite.destroy(); p.shadow.destroy(); p.emoBox.destroy({ children: true }); p.tag.destroy(); if (p.mark) p.mark.destroy();
     pets.delete(session);
     for (const q of pets.values()) if (q.follow === session) q.follow = '';
   }
@@ -295,9 +301,10 @@ async function main() {
       p.sprite.scale.set(p.face / sq, sq);
       p.shadow.position.set(p.x, p.y); if (p.mark) p.mark.position.set(p.x, p.y);
       if (p.emoT > 0) p.emoT -= dt;
-      p.emoText.text = p.emoT > 0 ? p.emo : ''; p.emoText.alpha = Math.min(1, Math.max(0, p.emoT) * 2);
+      p.emoBox.visible = p.emoT > 0; if (p.emoBox.visible && p.emoText.text !== p.emo) p.emoText.text = p.emo;
+      p.emoBox.alpha = Math.min(1, Math.max(0, p.emoT) * 2);
       const head = p.bush ? Math.min(p.y - PET_H, p.bush.s.y - p.bush.s.height * 0.9) : p.y - PET_H;
-      p.emoText.position.set(p.x, head - 16 - (2 - Math.max(0, p.emoT)) * 6);
+      p.emoBox.position.set(p.x, head - 8 - (2 - Math.max(0, p.emoT)) * 6);
       if (p.tagT > 0) { p.tagT -= dt; p.tag.position.set(p.x, head - 6); } else p.tag.visible = false;
     }
     for (const bb of bushes) { if (bb.wig > 0) { bb.wig -= dt; bb.s.rotation = reduced ? 0 : Math.sin(bb.wig * 40) * 0.03 * (bb.wig / 0.6); } else bb.s.rotation = 0; }
