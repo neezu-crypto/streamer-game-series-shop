@@ -8,7 +8,7 @@ import {
   resolveTrainState, trainTotal, learnableIds, trainSignature, getTrainRequestId, clearRequestId,
   shouldDiscardRequestId, trainErrorMessage, renameErrorMessage, farmUrl, COLOR_LABELS,
 } from './tamagotchi-logic.mjs?v=20261115-tg-rename1';
-import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-tg-preview2';
+import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-guest1';
 
 const REQUEST_KEY = 'tamagotchiTrainRequest';
 const RENAME_PARAM_RE = /^p_[0-9a-f]{20}$/;
@@ -143,11 +143,11 @@ export function mountTrainPanel(host, ctx) {
   function renderWho() {
     const box = [];
     if (st.flow === 'login') {
-      const go = el('button', 'tg-button tg-button-primary', '로그인하기'); go.type = 'button';
+      const go = el('button', 'tg-button tg-button-primary tw-preview-keep', '로그인하기'); go.type = 'button';
       go.addEventListener('click', () => ctx.openLogin());
       box.push(el('p', 'tw-train-lead', giftId ? '훈련·이름 선물은 로그인한 팬이 할 수 있어요. 로그인하면 이어서 진행할게요.' : '훈련은 다마고치를 분양받은 인증 스트리머가 할 수 있어요. 로그인하면 이어서 진행할게요.'), go);
     } else if (st.flow === 'verify') {
-      const go = el('button', 'tg-button tg-button-primary', '스트리머 인증하기'); go.type = 'button';
+      const go = el('button', 'tg-button tg-button-primary tw-preview-keep', '스트리머 인증하기'); go.type = 'button';
       go.addEventListener('click', () => ctx.openLogin({ streamer: true }));
       box.push(el('p', 'tw-train-lead', '훈련은 펫을 분양받은 인증 스트리머가 할 수 있어요. 스트리머 인증을 마치면 이어서 진행할게요. 팬이라면 응원하는 스트리머 팬페이지의 "🎁 스트리머에게 선물"에서 훈련을 선물할 수 있어요.'), go);
     } else if (st.flow === 'admin') {
@@ -169,6 +169,7 @@ export function mountTrainPanel(host, ctx) {
     if (!st.loading && !st.error && st.streamerId && st.preview && (st.flow === 'ready' || st.flow === 'admin')) {
       box.push(petEmptyCard({ place: '훈련소', streamerName: targetStreamer()?.nickname || '', own: st.flow === 'ready' && !giftId, admin: st.flow === 'admin', giftId }), previewNote());
     }
+    else if (!st.loading && st.preview && !st.streamerId) box.push(previewNote());
     who.replaceChildren(...box);
   }
 
@@ -487,7 +488,8 @@ export function mountTrainPanel(host, ctx) {
         render(); return;
       }
       let saved = ''; try { saved = sessionStorage.getItem(ADMIN_TARGET_KEY) || ''; } catch (_) { /* 무시 */ } if (saved && saved !== st.streamerId) { void loadPets(saved); return; } }
-    if (flow === 'login' || flow === 'verify') { st.pets = []; st.petId = ''; st.streamerId = ''; }
+    // 스트리머 없이 마을에서 들어오면 펫 없이 내부만 미리보기(기능 비활성)
+    st.streamerId = ''; st.error = ''; st.pets = [previewPet()]; st.petId = PREVIEW_PET_ID; setPreview(true);
     render();
   }
   setBubble(IDLE);

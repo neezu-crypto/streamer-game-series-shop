@@ -3,7 +3,7 @@
 // - 사기·입히기 권한은 서버(Care status의 shop.manage)가 판정한다. 화면은 그 값만 따른다.
 import { resolveGemShopTarget } from './tamagotchi-logic.mjs?v=20261114-tg-wear1';
 import { mountGemShop } from './tamagotchi-gem-shop-ui.js?v=20261130-preview2';
-import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-tg-preview2';
+import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-guest1';
 
 const STREAMER_RE = /^[a-z0-9_-]{1,64}$/;
 const ADMIN_TARGET_KEY = 'twGemShopAdminTarget';
@@ -41,7 +41,7 @@ export function mountGemShopPanel(host, ctx) {
     }
     if (st.flow === 'login' || st.flow === 'verify') {
       box.push(el('p', 'tw-train-lead', '스트리머의 팬페이지 다마고치 탭에서 [보석 상점]으로 들어오면 그 펫과 함께 열려요. 인증 스트리머는 여기서 바로 내 펫을 꾸밀 수 있어요.'));
-      const go = el('button', 'tg-button tg-button-primary', st.flow === 'login' ? '로그인하기' : '스트리머 인증하기'); go.type = 'button';
+      const go = el('button', 'tg-button tg-button-primary tw-preview-keep', st.flow === 'login' ? '로그인하기' : '스트리머 인증하기'); go.type = 'button';
       go.addEventListener('click', () => ctx.openLogin(st.flow === 'verify' ? { streamer: true } : undefined));
       box.push(go);
     }
@@ -61,6 +61,7 @@ export function mountGemShopPanel(host, ctx) {
     }
     if (st.loading) box.push(el('div', 'loading-card loading-bar', '다마고치를 불러오는 중…'));
     if (!st.loading && st.error === 'no-pet') box.push(petEmptyCard({ place: '보석 상점', streamerName: st.streamerName, own: String(viewer().streamer?.id || '') === st.streamerId, admin: st.flow === 'admin' }), previewNote());
+    else if (!st.loading && st.preview && !st.streamerId) box.push(previewNote());
     else if (!st.loading && st.error) box.push(el('p', 'tg-status is-error', st.error));
     who.replaceChildren(...box);
   }
@@ -130,8 +131,9 @@ export function mountGemShopPanel(host, ctx) {
       if (saved && saved !== st.streamerId) { void loadPets(saved); return; }
       if (st.streamerId) { void loadStatus(); return; }
     }
-    if (st.flow === 'login' || st.flow === 'verify') { st.pets = []; st.petId = ''; st.streamerId = ''; st.server = null; setPreview(false); }
-    render();
+    // 스트리머 없이 마을에서 들어오면 펫 없이 내부만 미리보기(기능 비활성)
+    st.streamerId = ''; st.streamerName = ''; st.error = ''; st.pets = [previewPet()]; st.petId = PREVIEW_PET_ID; setPreview(true);
+    void loadStatus();
   }
   start();
 

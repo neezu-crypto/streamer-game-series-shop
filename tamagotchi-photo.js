@@ -4,7 +4,7 @@
 // - 움직임은 경과 시간 기준(setTimeout·CSS 전환), 동작 줄이기면 카운트다운 숫자 애니메이션·뒤집기 전환 없음.
 import { resolveGemShopTarget, COLOR_LABELS } from './tamagotchi-logic.mjs?v=20261116-tg-dist1';
 import { createMongsil } from './tamagotchi-pet.js?v=20261124-tg-dry1';
-import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-tg-preview2';
+import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-guest1';
 
 const STREAMER_RE = /^[a-z0-9_-]{1,64}$/;
 const ADMIN_TARGET_KEY = 'twPhotoAdminTarget';
@@ -186,7 +186,7 @@ export function mountPhotoPanel(host, ctx) {
     if (st.streamerId && st.pets.length) box.push(el('p', 'tw-train-lead', `${st.streamerName || st.streamerId} 팬페이지 펫과 네 컷 사진을 찍어요. 사진은 이 기기에만 저장돼요.`));
     if (st.flow === 'login' || st.flow === 'verify') {
       box.push(el('p', 'tw-train-lead', '스트리머 팬페이지 다마고치 탭에서 들어오면 그 펫과 사진을 찍을 수 있어요. 인증 스트리머는 여기서 바로 내 펫과 찍어요.'));
-      const go = el('button', 'tg-button tg-button-primary', st.flow === 'login' ? '로그인하기' : '스트리머 인증하기'); go.type = 'button';
+      const go = el('button', 'tg-button tg-button-primary tw-preview-keep', st.flow === 'login' ? '로그인하기' : '스트리머 인증하기'); go.type = 'button';
       go.addEventListener('click', () => ctx.openLogin(st.flow === 'verify' ? { streamer: true } : undefined));
       box.push(go);
     }
@@ -205,6 +205,7 @@ export function mountPhotoPanel(host, ctx) {
     }
     if (st.loading) box.push(el('div', 'loading-card loading-bar', '다마고치를 불러오는 중…'));
     if (!st.loading && st.error === 'no-pet') box.push(petEmptyCard({ place: '몽글필름', streamerName: st.streamerName, own: String(viewer().streamer?.id || '') === st.streamerId, admin: st.flow === 'admin' }), previewNote());
+    else if (!st.loading && st.preview && !st.streamerId) box.push(previewNote());
     else if (!st.loading && st.error) box.push(el('p', 'tg-status is-error', st.error));
     who.replaceChildren(...box);
   }
@@ -546,7 +547,8 @@ export function mountPhotoPanel(host, ctx) {
       let saved = ''; try { saved = sessionStorage.getItem(ADMIN_TARGET_KEY) || ''; } catch (_) { /* 무시 */ }
       if (saved && saved !== st.streamerId) { void loadPets(saved); return; }
     }
-    if (st.flow === 'login' || st.flow === 'verify') { st.pets = []; st.petId = ''; st.streamerId = ''; setPreview(false); }
+    // 스트리머 없이 마을에서 들어오면 펫 없이 내부만 미리보기(기능 비활성)
+    st.streamerId = ''; st.streamerName = ''; st.error = ''; st.pets = [previewPet()]; st.petId = PREVIEW_PET_ID; setPreview(true);
     render();
   }
   void loadCatalog().then(start);

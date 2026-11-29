@@ -27,7 +27,7 @@ export const PREVIEW_PET_ID = 'preview';
 export const previewPet = () => ({ petId: PREVIEW_PET_ID, speciesId: 'mongsil', color: 'cream', nickname: '내 다마고치', adoptedAt: 0,
   learned: ['pet', 'feed', 'groom', 'gem'], training: {}, wear: {}, nextRenameCash: 0, preview: true });
 // root 안의 버튼·입력을 계속 비활성으로 유지(다시 그려져도). 안내 카드·돌아가기 링크·관리자 폼은 예외.
-const KEEP = '.tw-empty-pet, .tw-gem-back, .tw-train-admin-target, .tw-preview-note';
+const KEEP = '.tw-empty-pet, .tw-gem-back, .tw-train-admin-target, .tw-preview-note, .tw-preview-keep';
 export function lockPreview(root) {
   root.classList.add('is-preview');
   const lock = () => {
