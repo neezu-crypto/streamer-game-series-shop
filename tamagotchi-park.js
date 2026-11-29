@@ -243,7 +243,7 @@ async function main() {
   async function joinWith(streamerId, petId) {
     overlay('공원으로 걸어가는 중…');
     let out;
-    try { out = (await parkCall{ action: 'join', streamerId, petId }).data; }
+    try { out = (await parkCall({ action: 'join', streamerId, petId })).data; }
     catch (e) { overlay('공원에 들어가지 못했어요', errMsg(e), [['다시 시도', () => void enter()], ['마을로', 'tamagotchi-world.html']]); return; }
     S.room = out.room; S.session = out.session; S.serverOffset = out.serverNow - Date.now(); S.picked = !!out.pickedToday; S.slotMs = out.snackSlotMs || S.slotMs;
     S.joined = true; S.lastSend = Date.now(); S.lastInput = Date.now();
@@ -271,6 +271,9 @@ async function main() {
         [['분양소 가기', 'tamagotchi.html'], ['마을로', 'tamagotchi-world.html']]);
       return;
     }
+    const wantPet = String(new URLSearchParams(location.search).get('p') || ''); // 팬페이지 "펫과 마을 나가기"로 데려온 펫
+    const chosen = info.pets.find((p) => p.petId === wantPet);
+    if (chosen) { await joinWith(info.streamer.id, chosen.petId); return; }
     if (info.pets.length === 1) { await joinWith(info.streamer.id, info.pets[0].petId); return; }
     overlay(`${info.streamer.nickname} 팬페이지의 펫`, '함께 산책할 펫을 골라 주세요.',
       info.pets.map((p) => [p.nickname || '펫', () => void joinWith(info.streamer.id, p.petId)]));
