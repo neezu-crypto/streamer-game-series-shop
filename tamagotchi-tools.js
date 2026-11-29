@@ -24,7 +24,7 @@ export const TOOLS = {
   gem: {
     id: 'gem', label: '하트 보석', src: 'assets/tamagotchi/tools/gem.svg', hotspot: [128, 100], mode: 'tap', trail: 'heart', quiet: true,
     preset: '보석', fx: 'spark', tip: '펫을 눌러 건네 보세요', done: '반짝이는 보석을 받았어요 ✦',
-    hint: '펫을 눌러 보석을 건네 보세요. 다시 누르면 선택이 풀려요.',
+    hint: '펫을 눌러 보석을 건네 보세요. 누르고 있으면 계속 건네요. 다시 누르면 선택이 풀려요.',
   },
   play: {
     id: 'play', label: '놀기', src: 'assets/tamagotchi/tools/play.svg', hotspot: [128, 128], mode: 'tap', scale: 0.85, chase: true, anywhere: true,
@@ -64,7 +64,7 @@ export const TOOLS = {
   cheer: {
     id: 'cheer', label: '응원', src: 'assets/tamagotchi/tools/cheer.svg', hotspot: [100, 80], mode: 'tap',
     preset: '응원', fx: 'spark', tip: '펫을 눌러 응원해 주세요', done: '힘이 솟아요! 파이팅 ✦',
-    hint: '펫을 눌러 응원봉을 흔들어 주세요. 응원은 한 번에 한 번씩이에요. 다시 누르면 선택이 풀려요.',
+    hint: '펫을 눌러 응원봉을 흔들어 주세요. 누르고 있으면 계속 응원해요. 다시 누르면 선택이 풀려요.',
   },
 };
 //  목욕 단계: 샤워(서버에 목욕으로 기록) → 수건(거품·물기 닦기) → 드라이기(말리기). 수건·드라이기는 화면 연출만 하고 서버에 보내지 않는다.
@@ -75,8 +75,8 @@ export const BATH_STEPS = {
 };
 //  모듈 기준 경로: 팬페이지에서 불러와도 상점의 도구 그림을 찾는다
 for (const tool of [...Object.values(TOOLS), ...Object.values(BATH_STEPS)]) tool.src = new URL(tool.src, import.meta.url).href;
-// 움직이지 않는 톡 도구: 누르고 있으면 0.6초 뒤부터 천천히 계속(최대 20초). 보석·응원은 선물이라 1회만.
-export const HOLDABLE = ['feed', 'play', 'talk', 'sing', 'dance'];
+// 움직이지 않는 톡 도구: 누르고 있으면 0.6초 뒤부터 천천히 계속(최대 20초). 2026-11-30 보석·응원도 포함(하루 횟수 안에서).
+export const HOLDABLE = ['feed', 'play', 'talk', 'sing', 'dance', 'gem', 'cheer'];
 export const TAP_GAP_MS = 1000; // 톡 도구 1회 후 대기(연타 방지)
 export const HOLD_DELAY_MS = 600; export const HOLD_MAX_MS = 20000; const HOLD_TICK_MS = 250; const HOLD_UNIT_MS = 4000; // 서버: 4초 누르기 = 1회
 const DESKTOP_SIZE = 72; const TOUCH_SIZE = 88;

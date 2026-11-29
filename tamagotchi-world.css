@@ -278,3 +278,8 @@ svg.tw-ground { display: block; }
   .tw-photo-view { max-width: min(100%, calc(46dvh * 465 / 690)); }
   .tw-photo-strip, .tw-photo-card-stage { width: min(100%, calc(60dvh * 1080 / 1920)); }
 }
+
+/* 2026-11-30 펫 없는 방문자: 건물 내부 미리보기(기능 비활성) */
+.tw-preview-note { margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: rgba(90, 70, 60, .08); font-size: 13px; font-weight: 700; text-align: center; }
+.is-preview .tg-stage, .is-preview .tw-hosp-stage, .is-preview canvas { pointer-events: none; }
+.is-preview button:disabled[data-preview-locked], .is-preview input:disabled[data-preview-locked], .is-preview select:disabled[data-preview-locked] { opacity: .5; cursor: not-allowed; }

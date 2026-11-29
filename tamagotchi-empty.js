@@ -21,3 +21,33 @@ export function petEmptyCard({ place = '', streamerName = '', own = false, admin
   card.append(go);
   return card;
 }
+
+// 2026-11-30 펫이 없을 때 건물 내부 미리보기: 기본 몽실이로 화면은 그대로 보여 주고 기능은 모두 비활성.
+export const PREVIEW_PET_ID = 'preview';
+export const previewPet = () => ({ petId: PREVIEW_PET_ID, speciesId: 'mongsil', color: 'cream', nickname: '내 다마고치', adoptedAt: 0,
+  learned: ['pet', 'feed', 'groom', 'gem'], training: {}, wear: {}, nextRenameCash: 0, preview: true });
+// root 안의 버튼·입력을 계속 비활성으로 유지(다시 그려져도). 안내 카드·돌아가기 링크·관리자 폼은 예외.
+const KEEP = '.tw-empty-pet, .tw-gem-back, .tw-train-admin-target, .tw-preview-note';
+export function lockPreview(root) {
+  root.classList.add('is-preview');
+  const lock = () => {
+    for (const n of root.querySelectorAll('button, input, select, textarea')) {
+      if (n.closest(KEEP) || n.disabled) continue;
+      n.disabled = true; n.dataset.previewLocked = '1';
+    }
+  };
+  lock();
+  const mo = new MutationObserver(lock);
+  mo.observe(root, { childList: true, subtree: true });
+  return () => {
+    mo.disconnect(); root.classList.remove('is-preview');
+    for (const n of root.querySelectorAll('[data-preview-locked]')) { n.disabled = false; delete n.dataset.previewLocked; }
+  };
+}
+export function previewNote() {
+  const p = document.createElement('p'); p.className = 'tw-preview-note';
+  p.textContent = '🔒 미리보기예요. 다마고치가 생기면 여기 있는 기능을 모두 쓸 수 있어요.';
+  return p;
+}
+// 미리보기에서는 펫을 그리지 않는다: 펫 API 자리에 아무것도 안 하는 대체 객체를 쓴다.
+export function noPet() { return new Proxy({}, { get: () => () => undefined }); }

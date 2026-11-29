@@ -22,7 +22,7 @@ export function snackState(snack, { gems, busy, armed }) {
 }
 
 // host 안에 미리보기 펫 + 카드를 그린다. getServer(): 최신 status 응답
-export function mountGemShop(host, { getServer, petColor = 'cream', call, onApplied = () => {}, hasAccount = () => false, openLogin = () => {}, onSnack = () => {}, footer = '', viewNote = '꾸미기는 스트리머가 골라 입혀 줄 수 있어요. 입혀 보기는 누구나 할 수 있어요.' }) {
+export function mountGemShop(host, { getServer, petColor = 'cream', call, onApplied = () => {}, hasAccount = () => false, openLogin = () => {}, onSnack = () => {}, hidePet = false, footer = '', viewNote = '꾸미기는 스트리머가 골라 입혀 줄 수 있어요. 입혀 보기는 누구나 할 수 있어요.' }) {
   const root = el('div', 'tg-gem-shop');
   const gemsEl = el('p', 'tg-gem-shop-gems');
   const previewBox = el('div', 'tg-shop-preview');
@@ -31,7 +31,8 @@ export function mountGemShop(host, { getServer, petColor = 'cream', call, onAppl
   root.append(gemsEl, previewBox, state, grid);
   if (footer) root.append(el('p', 'tg-gem-shop-foot', footer));
   host.append(root);
-  const preview = createMongsil(previewBox, { color: petColor, reduced: true, wear: getServer()?.shop?.equipped || {} });
+  previewBox.hidden = hidePet; // 미리보기(펫 없음)에서는 펫을 그리지 않는다
+  const preview = hidePet ? new Proxy({}, { get: () => () => undefined }) : createMongsil(previewBox, { color: petColor, reduced: true, wear: getServer()?.shop?.equipped || {} });
   let tryOn = null; let armed = ''; let busy = false; let destroyed = false;
 
   async function act(payload, done) {

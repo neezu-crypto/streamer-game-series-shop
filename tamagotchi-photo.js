@@ -4,7 +4,7 @@
 // - 움직임은 경과 시간 기준(setTimeout·CSS 전환), 동작 줄이기면 카운트다운 숫자 애니메이션·뒤집기 전환 없음.
 import { resolveGemShopTarget, COLOR_LABELS } from './tamagotchi-logic.mjs?v=20261116-tg-dist1';
 import { createMongsil } from './tamagotchi-pet.js?v=20261124-tg-dry1';
-import { petEmptyCard } from './tamagotchi-empty.js?v=20261121-tg-empty2';
+import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-tg-preview2';
 
 const STREAMER_RE = /^[a-z0-9_-]{1,64}$/;
 const ADMIN_TARGET_KEY = 'twPhotoAdminTarget';
@@ -204,7 +204,7 @@ export function mountPhotoPanel(host, ctx) {
       box.push(form);
     }
     if (st.loading) box.push(el('div', 'loading-card loading-bar', '다마고치를 불러오는 중…'));
-    if (!st.loading && st.error === 'no-pet') box.push(petEmptyCard({ place: '몽글필름', streamerName: st.streamerName, own: String(viewer().streamer?.id || '') === st.streamerId, admin: st.flow === 'admin' }));
+    if (!st.loading && st.error === 'no-pet') box.push(petEmptyCard({ place: '몽글필름', streamerName: st.streamerName, own: String(viewer().streamer?.id || '') === st.streamerId, admin: st.flow === 'admin' }), previewNote());
     else if (!st.loading && st.error) box.push(el('p', 'tg-status is-error', st.error));
     who.replaceChildren(...box);
   }
@@ -229,7 +229,7 @@ export function mountPhotoPanel(host, ctx) {
     const pet = currentPet(); if (!pet) return;
     if (petApi && petFor === pet.petId && petBox === boxEl) return;
     petApi?.destroy(); boxEl.replaceChildren();
-    petApi = createMongsil(boxEl, { color: pet.color || 'cream', reduced: ctx.reduced, wear: pet.wear || {} });
+    petApi = pet.preview ? noPet() : createMongsil(boxEl, { color: pet.color || 'cream', reduced: ctx.reduced, wear: pet.wear || {} });
     petApi.setLowPower?.(window.matchMedia('(max-width: 720px)').matches);
     petFor = pet.petId; petBox = boxEl;
   }
@@ -523,14 +523,16 @@ export function mountPhotoPanel(host, ctx) {
       st.bgId = st.catalog.backgrounds[0]?.id || ''; st.frameId = st.catalog.frames[0]?.id || '';
     } catch (_) { st.error = '사진관을 불러오지 못했어요.'; }
   }
+  let unlockPreview = null;
+  function setPreview(on) { st.preview = on; unlockPreview?.(); unlockPreview = on ? lockPreview(root) : null; }
   async function loadPets(streamerId) {
-    st.streamerId = streamerId; st.loading = true; st.error = ''; st.pets = []; render();
+    st.streamerId = streamerId; st.loading = true; st.error = ''; st.pets = []; setPreview(false); render();
     try {
       const data = (await shopCall({ action: 'pets', streamerId })).data || {};
       st.pets = Array.isArray(data.pets) ? data.pets : [];
       st.streamerName = String(data.streamer?.nickname || '');
       st.petId = st.pets.some((p) => p.petId === st.wantPet) ? st.wantPet : st.pets[0]?.petId || '';
-      if (!st.pets.length) st.error = 'no-pet';
+      if (!st.pets.length) { st.error = 'no-pet'; st.pets = [previewPet()]; st.petId = PREVIEW_PET_ID; setPreview(true); } // 안내 카드 + 내부 미리보기(기능 비활성)
     } catch (error) {
       st.error = error?.code === 'functions/not-found' ? '인증된 스트리머 팬페이지를 찾을 수 없어요.' : (error?.message || '다마고치를 불러오지 못했어요.');
     }
@@ -539,12 +541,12 @@ export function mountPhotoPanel(host, ctx) {
   function start() {
     const target = resolveGemShopTarget({ search: location.search, isAnonymous: ctx.user?.isAnonymous !== false, viewer: viewer() });
     st.flow = target.flow; st.wantPet = target.petId || st.wantPet;
-    if (target.streamerId) { if (target.streamerId !== st.streamerId || !st.pets.length) { void loadPets(target.streamerId); return; } render(); return; }
+    if (target.streamerId) { if (target.streamerId !== st.streamerId || !st.pets.length || st.preview) { void loadPets(target.streamerId); return; } render(); return; }
     if (st.flow === 'admin') {
       let saved = ''; try { saved = sessionStorage.getItem(ADMIN_TARGET_KEY) || ''; } catch (_) { /* 무시 */ }
       if (saved && saved !== st.streamerId) { void loadPets(saved); return; }
     }
-    if (st.flow === 'login' || st.flow === 'verify') { st.pets = []; st.petId = ''; st.streamerId = ''; }
+    if (st.flow === 'login' || st.flow === 'verify') { st.pets = []; st.petId = ''; st.streamerId = ''; setPreview(false); }
     render();
   }
   void loadCatalog().then(start);

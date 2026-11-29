@@ -6,7 +6,7 @@ import { ensureAppCheck } from './app-check.js?v=20261114-ac1';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-functions.js';
 
-const V = '?v=20261128-bag1';
+const V = '?v=20261130-hold1';
 import { trackPetFailures, normalizeWorld, districtById, neighbor, minimapCells, swipeStarts, swipeResult, dragOffset } from './tamagotchi-logic.mjs?v=20261116-tg-dist1';
 import { installUiSound } from './tamagotchi-ui-sound.js?v=20261113-tg-uisnd1';
 installUiSound();
@@ -280,6 +280,8 @@ function openPlace(id, { fromHash = false } = {}) {
     // 공원처럼 팬페이지를 알아야 하는 장소는 주소의 ?s=(들어온 팬페이지)를 이어 준다
     const u = new URL(place.href, location.href); const sid = new URLSearchParams(location.search).get('s');
     if (sid && /^[a-z0-9_-]{1,64}$/i.test(sid)) u.searchParams.set('s', sid.toLowerCase());
+    const pid = new URLSearchParams(location.search).get('p'); // 팬페이지에서 데려온 펫
+    if (pid && /^[A-Za-z0-9_-]{1,64}$/.test(pid)) u.searchParams.set('p', pid);
     location.href = u.href; return;
   }
   if (place.district && place.district !== state.district && districtById(state.world, place.district)) { state.district = place.district; syncDistrictUrl(); renderMap(); }

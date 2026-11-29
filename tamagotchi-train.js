@@ -1,6 +1,6 @@
 // 훈련소 패널(월드맵 장소). 내 다마고치 고르기 → 무대에서 체험 → 배울 재주 고르기 → 합계·환불 불가 확인 → 결제.
 // 가격·판매 여부·배운 목록은 서버 응답만 믿는다. 체험은 서버를 부르지 않는다.
-import { createToolController, TOOLS } from './tamagotchi-tools.js?v=20261124-tg-dry3';
+import { createToolController, TOOLS } from './tamagotchi-tools.js?v=20261130-hold1';
 import { createSound, SOUNDS } from './tamagotchi-sound.js?v=20261113-tg-opt1';
 import { createMongsil } from './tamagotchi-pet.js?v=20261124-tg-dry1';
 import { createScene } from './tamagotchi-scene.js?v=20261113-tg-walkfix2';
@@ -8,7 +8,7 @@ import {
   resolveTrainState, trainTotal, learnableIds, trainSignature, getTrainRequestId, clearRequestId,
   shouldDiscardRequestId, trainErrorMessage, renameErrorMessage, farmUrl, COLOR_LABELS,
 } from './tamagotchi-logic.mjs?v=20261115-tg-rename1';
-import { petEmptyCard } from './tamagotchi-empty.js?v=20261121-tg-empty2';
+import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-tg-preview2';
 
 const REQUEST_KEY = 'tamagotchiTrainRequest';
 const RENAME_PARAM_RE = /^p_[0-9a-f]{20}$/;
@@ -35,8 +35,10 @@ function josa(word, withFinal, withoutFinal) {
 }
 
 export function mountTrainPanel(host, ctx) {
-  const { shopCall, reduced, cashText } = ctx;
+  const { reduced, cashText } = ctx;
   const st = { flow: '', streamerId: '', pets: [], petId: '', selected: new Set(), busy: false, loading: false, error: '', destroyed: false, skew: 0, celebrating: false };
+  // 미리보기(펫 없음)에서는 조회 외 서버 호출을 막는다(버튼 비활성의 이중 안전장치)
+  const shopCall = (p) => (st.preview && p?.action !== 'pets' ? Promise.reject(Object.assign(new Error('미리보기에서는 쓸 수 없어요. 다마고치가 생기면 이용할 수 있어요.'), { code: 'preview' })) : ctx.shopCall(p));
   let ticker = 0; let lastShow = 0; let showing = '';
   let petApi = null; let toolCtl = null; let scene = null; let sound = null;
 
@@ -91,7 +93,7 @@ export function mountTrainPanel(host, ctx) {
     if (!pet) return;
     if (!petApi) {
       sound = createSound();
-      petApi = createMongsil(petBox, { color: pet.color, reduced });
+      petApi = pet.preview ? noPet() : createMongsil(petBox, { color: pet.color, reduced });
       // 좁은 무대는 세로형 훈련실(1200×1000) 그림·좌표를 쓴다. petUnits는 매트 폭 대비 데스크탑과 같은 비율.
       const TRAIN_M = { w: 1200, h: 1000, seat: [600, 800], petUnits: 510 };
       const narrow = () => { const r = stage.getBoundingClientRect(); const m = r.width > 0 && r.width / Math.max(1, r.height) < 1.4; stage.classList.toggle('is-narrow', m); return m; };
@@ -164,8 +166,8 @@ export function mountTrainPanel(host, ctx) {
     }
     if (st.loading) box.push(el('div', 'loading-card loading-bar', '다마고치를 불러오는 중…'));
     if (!st.loading && st.error) box.push(el('p', 'tg-status is-error', st.error));
-    if (!st.loading && !st.error && st.streamerId && !st.pets.length && (st.flow === 'ready' || st.flow === 'admin')) {
-      box.push(petEmptyCard({ place: '훈련소', streamerName: targetStreamer()?.nickname || '', own: st.flow === 'ready' && !giftId, admin: st.flow === 'admin', giftId }));
+    if (!st.loading && !st.error && st.streamerId && st.preview && (st.flow === 'ready' || st.flow === 'admin')) {
+      box.push(petEmptyCard({ place: '훈련소', streamerName: targetStreamer()?.nickname || '', own: st.flow === 'ready' && !giftId, admin: st.flow === 'admin', giftId }), previewNote());
     }
     who.replaceChildren(...box);
   }
@@ -442,6 +444,8 @@ export function mountTrainPanel(host, ctx) {
   }
 
   // ---------- 불러오기 ----------
+  let unlockPreview = null;
+  function setPreview(on) { st.preview = on; unlockPreview?.(); unlockPreview = on ? lockPreview(root) : null; }
   async function loadPets(streamerId, { keepPet = false } = {}) {
     st.streamerId = streamerId; st.loading = true; st.error = ''; render();
     try {
@@ -449,9 +453,11 @@ export function mountTrainPanel(host, ctx) {
       setSkew(data.serverNow);
       if (giftId && data.streamer && data.streamer.id === giftId) giftName = String(data.streamer.nickname || '');
       st.pets = Array.isArray(data.pets) ? data.pets : [];
+      setPreview(!st.pets.length);
+      if (!st.pets.length) st.pets = [previewPet()]; // 펫이 없으면 내부 미리보기(기능 비활성)
       if (!keepPet || !st.pets.some((p) => p.petId === st.petId)) st.petId = st.pets.some((p) => p.petId === st.wantPet) ? st.wantPet : st.pets[0]?.petId || '';
     } catch (error) {
-      st.pets = []; st.petId = '';
+      st.pets = []; st.petId = ''; setPreview(false);
       st.error = error?.code === 'functions/not-found' ? '인증된 스트리머 팬페이지를 찾을 수 없어요.' : '다마고치를 불러오지 못했어요.';
     }
     st.loading = false; setBubble(IDLE); render(); startShow();
@@ -470,14 +476,14 @@ export function mountTrainPanel(host, ctx) {
   }
   function start() {
     const flow = flowNow();
-    if (flow === 'ready') { const id = targetStreamer().id; if (id !== st.streamerId || !st.pets.length) void loadPets(id); else render(); return; }
+    if (flow === 'ready') { const id = targetStreamer().id; if (id !== st.streamerId || !st.pets.length || st.preview) void loadPets(id); else render(); return; }
     if (flow === 'admin') {
       // 팬페이지·병원·보석 상점에서 ?s=스트리머(&p=펫)로 들어오면 그 팬페이지를 바로 불러온다.
       const q = new URLSearchParams(location.search); const sid = String(q.get('s') || '').trim().toLowerCase();
       if (STREAMER_RE.test(sid)) {
         const pid = String(q.get('p') || ''); if (/^[A-Za-z0-9_-]{1,64}$/.test(pid)) st.wantPet = pid;
         try { sessionStorage.setItem(ADMIN_TARGET_KEY, sid); } catch (_) { /* 무시 */ }
-        if (sid !== st.streamerId || !st.pets.length) { void loadPets(sid); return; }
+        if (sid !== st.streamerId || !st.pets.length || st.preview) { void loadPets(sid); return; }
         render(); return;
       }
       let saved = ''; try { saved = sessionStorage.getItem(ADMIN_TARGET_KEY) || ''; } catch (_) { /* 무시 */ } if (saved && saved !== st.streamerId) { void loadPets(saved); return; } }
