@@ -40,7 +40,7 @@ export function mountTrainPanel(host, ctx) {
   // 미리보기(펫 없음)에서는 조회 외 서버 호출을 막는다(버튼 비활성의 이중 안전장치)
   const shopCall = (p) => (st.preview && p?.action !== 'pets' ? Promise.reject(Object.assign(new Error('미리보기에서는 쓸 수 없어요. 다마고치가 생기면 이용할 수 있어요.'), { code: 'preview' })) : ctx.shopCall(p));
   let ticker = 0; let lastShow = 0; let showing = '';
-  let petApi = null; let toolCtl = null; let scene = null; let sound = null;
+  let petApi = null; let toolCtl = null; let scene = null; let sound = null; let stagePreview = false;
 
   const root = el('div', 'tw-train');
   const who = el('div', 'tw-train-who');
@@ -91,17 +91,24 @@ export function mountTrainPanel(host, ctx) {
   // ---------- 무대(펫·도구 체험) ----------
   function ensureStage(pet) {
     if (!pet) return;
+    if (petApi && stagePreview !== !!pet.preview) { // 미리보기 ↔ 실제 펫이 바뀌면 무대를 다시 만든다
+      toolCtl?.destroy(); petApi?.destroy?.(); scene?.destroy?.(); toolCtl = null; petApi = null; scene = null;
+      petBox.replaceChildren(); stage.style.removeProperty('--home-size'); stage.style.removeProperty('--home-pos');
+    }
+    stagePreview = !!pet.preview;
     if (!petApi) {
-      sound = createSound();
+      const firstStage = !sound;
+      if (firstStage) sound = createSound();
       petApi = pet.preview ? noPet() : createMongsil(petBox, { color: pet.color, reduced });
       // 좁은 무대는 세로형 훈련실(1200×1000) 그림·좌표를 쓴다. petUnits는 매트 폭 대비 데스크탑과 같은 비율.
       const TRAIN_M = { w: 1200, h: 1000, seat: [600, 800], petUnits: 510 };
       const narrow = () => { const r = stage.getBoundingClientRect(); const m = r.width > 0 && r.width / Math.max(1, r.height) < 1.4; stage.classList.toggle('is-narrow', m); return m; };
-      scene = createScene({ stage, pet: petBox, reduced, maxPetRatio: 0.5, home: () => (narrow() ? TRAIN_M : null) });
+      // 미리보기(펫 없음)는 펫 위치에 배경을 맞추지 않고 방 전체를 기본 배치(cover)로 보여 준다.
+      scene = pet.preview ? (narrow(), null) : createScene({ stage, pet: petBox, reduced, maxPetRatio: 0.5, home: () => (narrow() ? TRAIN_M : null) });
       toolCtl = createToolController({ stage, petApi, petEl: petBox, ignoreOutside: [grid], reduced, sound, onChange: onTool });
       stage.classList.add('has-home');
       renderSound();
-      soundBtn.addEventListener('click', () => { sound.setEnabled(!sound.enabled()); renderSound(); });
+      if (firstStage) soundBtn.addEventListener('click', () => { sound.setEnabled(!sound.enabled()); renderSound(); });
     } else petApi.setColor(pet.color);
     petApi.setWear?.(pet.wear || {}); // 보석 상점 꾸미기
     requestAnimationFrame(() => scene?.alignHome());

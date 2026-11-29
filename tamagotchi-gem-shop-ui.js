@@ -31,7 +31,7 @@ export function mountGemShop(host, { getServer, petColor = 'cream', call, onAppl
   root.append(gemsEl, previewBox, state, grid);
   if (footer) root.append(el('p', 'tg-gem-shop-foot', footer));
   host.append(root);
-  previewBox.hidden = hidePet; // 미리보기(펫 없음)에서는 펫을 그리지 않는다
+  // 미리보기(펫 없음)에서는 배경만 두고 펫을 그리지 않는다
   const preview = hidePet ? new Proxy({}, { get: () => () => undefined }) : createMongsil(previewBox, { color: petColor, reduced: true, wear: getServer()?.shop?.equipped || {} });
   let tryOn = null; let armed = ''; let busy = false; let destroyed = false;
 
