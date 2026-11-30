@@ -38,6 +38,10 @@ const EMO_OF = Object.fromEntries(EMOTES.map(([g, c]) => [c, g]).concat([['eat',
 const PET_W = 96, PET_H = PET_W * 1100 / 1250, SPEED = 190, SEND_GAP = 1100, IDLE_MS = 5 * 60 * 1000;
 const COLORS = ['pink', 'mint', 'cream', 'lavender'];
 const HEAD_WEAR_SCALE = 1.35;
+// AI 펫(2026-11-30): 방에 나 혼자면 일정 시간 뒤 내 화면에만 AI 펫이 하나씩 들어온다(최대 3). 서버 호출·쓰기 0.
+const AI_FIRST_MS = 45 * 1000, AI_NEXT_MS = 30 * 1000, AI_MAX = 3;
+const AI_NAMES = ['산책 나온 몽실이', '수줍은 몽실이', '호기심 몽실이', '졸린 몽실이', '신난 몽실이'];
+const isAi = (session) => session.startsWith('ai:');
 
 let toastTimer = 0;
 function toast(msg, ms = 2200) {
@@ -192,6 +196,7 @@ async function main() {
     if (q) {
       q.tag.text = q.page ? `${q.name} · ${q.page}` : q.name; q.tag.visible = true; q.tagT = 3;
       const lead = q.follow ? (pets.get(q.follow) || q) : q; // 따라가는 펫을 누르면 맨 앞 펫을 따라간다
+      if (isAi(lead.session)) { if (Math.random() < 0.5) { showEmo(lead, 'hi'); } return; }
       if (lead !== me && !lead.mine) { me.follow = lead.session; S.followStart = Date.now(); queue({ f: lead.session }); toast(`${lead.name || '친구'}를 따라가요 · 땅을 누르면 그만`); }
       return;
     }
@@ -203,7 +208,7 @@ async function main() {
   window.addEventListener('blur', release);
   for (const [g, code] of EMOTES) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = g; b.setAttribute('aria-label', `감정표현 ${g}`);
-    b.addEventListener('click', () => { if (!me) return; S.lastInput = Date.now(); showEmo(me, code); S.emoSeq = (S.emoSeq + 1) % 1e6; queue({ e: `${code}:${S.emoSeq}` }); });
+    b.addEventListener('click', () => { if (!me) return; S.lastInput = Date.now(); showEmo(me, code); S.emoSeq = (S.emoSeq + 1) % 1e6; queue({ e: `${code}:${S.emoSeq}` }); replyAi(); });
     $('tpEmotes').append(b);
   }
 
@@ -279,11 +284,60 @@ async function main() {
       info.pets.map((p) => [p.nickname || '펫', () => void joinWith(info.streamer.id, p.petId)]));
   }
 
+  // ---------- AI 펫(내 화면에만, 서버 기록 없음) ----------
+  const AI = { aloneSince: 0, lastSpawn: 0, seq: 0 };
+  const randWalk = () => { for (let i = 0; i < 40; i++) { const x = 80 + Math.random() * (W - 160), y = 80 + Math.random() * (H - 160); if (walkable(cat, x, y)) return [x, y]; } return [cat.entry[0], cat.entry[1]]; };
+  function spawnAi() {
+    const ids = Object.keys(WEAR_ITEMS); const w = {};
+    for (const id of ids) { const slot = WEAR_ITEMS[id].slot; if (!w[slot] && Math.random() < 0.35) w[slot] = id; }
+    const used = new Set([...pets.values()].map((q) => q.name));
+    const name = AI_NAMES.find((n) => !used.has(n)) || AI_NAMES[0];
+    const [x, y] = [cat.entry[0] + (Math.random() - 0.5) * 60, cat.entry[1] + (Math.random() - 0.5) * 30];
+    const p = makePet(`ai:${++AI.seq}`, { x, y, look: { c: COLORS[Math.floor(Math.random() * COLORS.length)], w }, name, page: 'AI' }, false);
+    p.ai = { next: 0.5, leaving: false };
+    showEmo(p, 'hi');
+  }
+  function stepAi(dt) {
+    const ais = [...pets.values()].filter((q) => q.ai);
+    const real = [...pets.values()].filter((q) => !q.mine && !q.ai).length;
+    const t = Date.now();
+    if (!S.joined || !me || real > 0) {
+      AI.aloneSince = 0;
+      // 진짜 펫이 오면 하나씩 시차를 두고 손 인사 → 입구로 걸어가 → 서서히 사라진다
+      let k = 0;
+      for (const q of ais) if (!q.ai.leaving) { q.ai.leaving = true; q.ai.leaveAt = t + 600 + k * 1400 + Math.random() * 800; q.ai.fade = 0; k += 1; }
+    } else {
+      if (!AI.aloneSince) AI.aloneSince = t;
+      const live = ais.filter((q) => !q.ai.leaving).length;
+      if (live < AI_MAX && t - AI.aloneSince > AI_FIRST_MS && t - AI.lastSpawn > AI_NEXT_MS) { AI.lastSpawn = t; spawnAi(); }
+    }
+    for (const q of ais) {
+      if (q.ai.leaving) {
+        if (q.ai.leaveAt) { if (t < q.ai.leaveAt) continue; q.ai.leaveAt = 0; showEmo(q, 'hi'); q.tx = cat.entry[0] + (Math.random() - 0.5) * 40; q.ty = cat.entry[1]; q.ai.walkT = 0; continue; }
+        q.ai.walkT += dt;
+        if (q.ai.fade || Math.hypot(q.x - q.tx, q.y - q.ty) < 8 || (!q.moving && q.ai.walkT > 0.5)) {
+          q.ai.fade += dt; const a = Math.max(0, 1 - q.ai.fade / 0.8);
+          q.sprite.alpha = a; q.shadow.alpha = a; q.emoBox.alpha = Math.min(q.emoBox.alpha, a);
+          if (a <= 0) dropPet(q.session);
+        }
+        continue;
+      }
+      q.ai.next -= dt; if (q.ai.next > 0) continue;
+      q.ai.next = 3 + Math.random() * 6;
+      const r = Math.random();
+      if (r < 0.3 && me) { const a = Math.random() * Math.PI * 2; const x = me.x + Math.cos(a) * 90, y = me.y + Math.sin(a) * 45; if (walkable(cat, x, y)) { q.tx = x; q.ty = y; } } // 나에게 다가옴
+      else if (r < 0.8) [q.tx, q.ty] = randWalk();
+      if (Math.random() < 0.25) showEmo(q, EMOTES[Math.floor(Math.random() * EMOTES.length)][1]);
+    }
+  }
+  const replyAi = () => { for (const q of pets.values()) if (q.ai && !q.ai.leaving && Math.random() < 0.6) setTimeout(() => { if (pets.get(q.session) === q) showEmo(q, Math.random() < 0.5 ? 'heart' : 'note'); }, 400 + Math.random() * 900); };
+
   // ---------- 매 프레임 ----------
   const tStart = performance.now();
   const meTag = new Text({ text: '▼ 나', style: { fontSize: 18, fontWeight: '800', fill: 0x5b3a2a } }); meTag.anchor.set(0.5, 1); top.addChild(meTag);
   app.ticker.add((tk) => {
     const dt = Math.min(0.05, tk.deltaMS / 1000);
+    stepAi(dt);
     for (const p of pets.values()) {
       if (p.follow) {
         const f = pets.get(p.follow);
@@ -293,7 +347,7 @@ async function main() {
       }
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
       if (d > 4) {
-        const s = Math.min(1, SPEED * (d > 400 && !p.mine ? 2 : 1) * dt / d), nx = p.x + dx * s, ny = p.y + dy * s;
+        const s = Math.min(1, SPEED * (d > 400 && !p.mine && !p.ai ? 2 : 1) * dt / d), nx = p.x + dx * s, ny = p.y + dy * s;
         if (walkable(cat, nx, ny)) { p.x = nx; p.y = ny; p.moving = true; if (Math.abs(dx) > 2) p.face = dx < 0 ? -1 : 1; }
         else { p.tx = p.x; p.ty = p.y; p.moving = false; }
       } else p.moving = false;
