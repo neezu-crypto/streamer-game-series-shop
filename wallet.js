@@ -674,3 +674,21 @@ $('walletDoneHistory').addEventListener('click', () => {
   activateWalletTab($('walletTabRequests'));
   $('walletPanelRequests').scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
+
+// 잔액만 새로고침(관리자 승인 후 바로 확인용). 서버 호출 1번, 다른 목록은 그대로 둔다.
+$('walletBalanceRefresh').addEventListener('click', async () => {
+  const button = $('walletBalanceRefresh');
+  if (!currentUser || button.disabled) return;
+  button.disabled = true; button.classList.add('is-spinning');
+  try {
+    const { data } = await getWalletState();
+    $('walletBalance').textContent = Number(data.balanceCash || 0).toLocaleString('ko-KR');
+    const reserved = Number(data.refundReservedCash) || 0;
+    $('walletRefundReserve').hidden = reserved <= 0;
+    $('walletRefundReserve').textContent = reserved > 0 ? `환불 검수 중인 ${reserved.toLocaleString('ko-KR')}캐시는 처리 완료 또는 거절 전까지 사용할 수 없습니다.` : '';
+  } catch (error) {
+    console.error('잔액 새로고침 실패:', error);
+  } finally {
+    button.disabled = false; button.classList.remove('is-spinning');
+  }
+});

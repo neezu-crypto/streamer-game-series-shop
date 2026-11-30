@@ -145,3 +145,9 @@
 .wallet-done-icon { font-size: 34px; }
 .wallet-done p { margin: 4px 0 0; font-size: 13px; }
 .wallet-done > div { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.wallet-done .wallet-primary { margin-top: 0; }
+#walletVoucherBack { align-self: flex-start; }
+.wallet-balance-refresh { width: 30px; height: 30px; margin-left: 4px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fffefa; color: var(--ink); font-size: 16px; line-height: 1; vertical-align: middle; cursor: pointer; }
+.wallet-balance-refresh.is-spinning { animation: walletSpin .8s linear infinite; }
+@keyframes walletSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wallet-balance-refresh.is-spinning { animation: none; opacity: .5; } }

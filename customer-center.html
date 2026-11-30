@@ -7,9 +7,9 @@
   <meta name="description" content="스트리머 게임 시리즈 통합 캐시와 고객센터">
   <title>통합 캐시 · 고객센터 — 게임 시리즈</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="wallet.css?v=20261130-voucher5">
+  <link rel="stylesheet" href="wallet.css?v=20261130-voucher7">
   <script src="https://developers.kakao.com/sdk/js/kakao.js"></script>
-  <script type="module" src="wallet.js?v=20261130-voucher5"></script>
+  <script type="module" src="wallet.js?v=20261130-voucher7"></script>
 </head>
 <body class="wallet-page">
   <header class="site-header wallet-header">
@@ -51,7 +51,7 @@
 
       <section id="walletPanelBalance" class="wallet-tabpanel" role="tabpanel" aria-labelledby="walletTabBalance">
       <section class="wallet-balance-card">
-        <div><p class="eyebrow">내 캐시</p><h2><span id="walletBalance">0</span> <small>캐시</small></h2><p>100원 = 1캐시</p><p id="walletRefundReserve" class="wallet-hint" hidden></p></div>
+        <div><p class="eyebrow">내 캐시</p><h2><span id="walletBalance">0</span> <small>캐시</small> <button id="walletBalanceRefresh" class="wallet-balance-refresh" type="button" aria-label="캐시 잔액 새로고침" title="잔액 새로고침">↻</button></h2><p>100원 = 1캐시</p><p id="walletRefundReserve" class="wallet-hint" hidden></p></div>
         <div class="wallet-limit"><span>충전 방식</span><strong>계좌이체</strong><small>관리자 입금 확인 후 지급</small></div>
         <button id="walletOpenCharge" class="wallet-primary" type="button">캐시 충전</button>
       </section>
