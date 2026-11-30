@@ -123,3 +123,25 @@
   .wallet-review-actions { justify-content: flex-start; }
   .wallet-section-heading { align-items: flex-start; }
 }
+
+/* 2026-11-30 충전 방식 고르기·배민상품권 */
+.wallet-method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; }
+.wallet-method { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fffefa; }
+.wallet-method strong { font-size: 15px; }
+.wallet-method p { margin: 0; font-size: 13px; }
+.wallet-method small { color: #7a7066; font-size: 12px; }
+.wallet-method .wallet-primary { margin-top: auto; padding-top: 11px; }
+.wallet-method-foot { display: block; margin-top: 10px; color: #7a7066; font-size: 12px; text-align: center; }
+.wallet-voucher-code { margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: rgba(42, 193, 188, .1); font-size: 14px; text-align: center; }
+.wallet-voucher-code strong { font-size: 22px; letter-spacing: .14em; margin: 0 6px; }
+.wallet-voucher-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wallet-voucher-steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(42, 193, 188, .18); font-size: 12px; }
+.wallet-voucher-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wallet-voucher-steps .wallet-primary { margin-top: 0; }
+.wallet-voucher-steps span { font-size: 12px; color: #7a7066; }
+.wallet-link-button { justify-self: start; margin-top: 10px; padding: 0; border: 0; background: none; color: #7a7066; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.wallet-voucher-guide { margin: 0 0 4px; font-size: 13px; }
+.wallet-done { text-align: center; }
+.wallet-done-icon { font-size: 34px; }
+.wallet-done p { margin: 4px 0 0; font-size: 13px; }
+.wallet-done > div { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }

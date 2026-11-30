@@ -132,8 +132,8 @@ function renderChargeRequests(items) {
   }
   host.innerHTML = items.map((item) => {
     const action = ['awaitingDonation', 'donationCompleted'].includes(item.status)
-      ? `${item.status === 'awaitingDonation' && item.paymentMethod === 'bankTransfer' ? `<button class="wallet-small-action" type="button" data-wallet-resume="${escapeHtml(item.requestId)}" title="입금 QR을 다시 열고 이체 완료를 알립니다">QR 보기</button>` : ''}<button class="wallet-small-action" type="button" data-wallet-cancel="${escapeHtml(item.requestId)}">신청 취소</button>`
-      : item.status === 'approved'
+      ? `${item.paymentMethod === 'baeminVoucher' ? `<button class="wallet-small-action" type="button" data-wallet-voucher-resume="${escapeHtml(item.requestId)}" data-wallet-voucher-code="${escapeHtml(item.verifyCode || '')}" data-wallet-voucher-amount="${Number(item.amountKrw) || 0}" title="SOOP 쪽지 보내기 안내를 다시 엽니다">쪽지 안내</button>` : ''}${item.status === 'awaitingDonation' && item.paymentMethod === 'bankTransfer' ? `<button class="wallet-small-action" type="button" data-wallet-resume="${escapeHtml(item.requestId)}" title="입금 QR을 다시 열고 이체 완료를 알립니다">QR 보기</button>` : ''}<button class="wallet-small-action" type="button" data-wallet-cancel="${escapeHtml(item.requestId)}">신청 취소</button>`
+      : item.status === 'approved' && item.paymentMethod !== 'baeminVoucher'
         ? `<button class="wallet-small-action" type="button" data-wallet-refund="${escapeHtml(item.requestId)}" data-wallet-refund-cash="${Number(item.cashAmount) || 0}">환불 신청</button>`
         : '';
     const showRefund = ['refundRequested', 'refundProcessing', 'refundRejecting', 'refunded'].includes(item.status);
@@ -145,7 +145,9 @@ function renderChargeRequests(items) {
         : `<small>SOOP 반환 요청 ${refundStars.toLocaleString('ko-KR')}개 · ${refundCash.toLocaleString('ko-KR')}캐시</small>`) : '';
     const viewerSupport = item.chargeType !== 'selfCharge';
     const won = `${Number(item.amountKrw || 0).toLocaleString('ko-KR')}원`;
-    const donationInfo = item.paymentMethod === 'bankTransfer'
+    const donationInfo = item.paymentMethod === 'baeminVoucher'
+      ? `배민상품권 · SOOP ${escapeHtml(item.soopSenderId || '-')} · 코드 ${escapeHtml(item.verifyCode || '-')} · ${won}`
+      : item.paymentMethod === 'bankTransfer'
       ? viewerSupport
         ? `시청자 이체 · SOOP ${escapeHtml(item.soopDonorNickname || '-')} (${escapeHtml(item.soopDonorId || '-')}) · 입금자 ${escapeHtml(item.depositorName || '-')} · ${won}`
         : `계좌이체 · 입금자 ${escapeHtml(item.depositorName || '-')} · ${won}`
@@ -154,7 +156,7 @@ function renderChargeRequests(items) {
         ? `시청자 후원 · SOOP ${escapeHtml(item.soopDonorNickname || '-')} (${escapeHtml(item.soopDonorId || '-')}) · 별풍선 ${Number(item.starCount || 0).toLocaleString('ko-KR')}개`
         : `본인 직접 후원 · 별풍선 ${Number(item.starCount || 0).toLocaleString('ko-KR')}개`
       : '전환 전 현금 충전 기록';
-    return `<article class="wallet-list-row"><div><strong>${Number(item.cashAmount || 0).toLocaleString('ko-KR')}캐시</strong><span>${donationInfo} · ${formatDate(item.createdAt)}</span>${refundDetail}${item.reviewNote ? `<small>검수 메모: ${escapeHtml(item.reviewNote)}</small>` : ''}${item.refundAdminNote ? `<small>반환 메모: ${escapeHtml(item.refundAdminNote)}</small>` : ''}</div><div class="wallet-list-trailing"><b class="wallet-status-pill ${escapeHtml(item.status)}">${escapeHtml(STATUS_LABELS[item.status] || item.status)}</b>${action}</div></article>`;
+    return `<article class="wallet-list-row"><div><strong>${Number(item.cashAmount || 0).toLocaleString('ko-KR')}캐시</strong><span>${donationInfo} · ${formatDate(item.createdAt)}</span>${refundDetail}${item.reviewNote ? `<small>검수 메모: ${escapeHtml(item.reviewNote)}</small>` : ''}${item.refundAdminNote ? `<small>반환 메모: ${escapeHtml(item.refundAdminNote)}</small>` : ''}</div><div class="wallet-list-trailing"><b class="wallet-status-pill ${escapeHtml(item.status)}">${escapeHtml(item.paymentMethod === 'baeminVoucher' && item.status === 'donationCompleted' ? '관리자 확인 대기' : (STATUS_LABELS[item.status] || item.status))}</b>${action}</div></article>`;
   }).join('');
   host.querySelectorAll('[data-wallet-resume]').forEach((button) => button.addEventListener('click', () => {
     openChargeModal();
@@ -162,6 +164,10 @@ function renderChargeRequests(items) {
     $('walletDonationStep').hidden = false;
     $('walletDonationStep').dataset.requestId = button.dataset.walletResume;
     void showDepositQr();
+  }));
+  host.querySelectorAll('[data-wallet-voucher-resume]').forEach((button) => button.addEventListener('click', () => {
+    openChargeModal();
+    showVoucherStep(button.dataset.walletVoucherResume, button.dataset.walletVoucherCode, Number(button.dataset.walletVoucherAmount) || 0);
   }));
   host.querySelectorAll('[data-wallet-cancel]').forEach((button) => button.addEventListener('click', async () => {
     if (!window.confirm('대기 중인 충전 신청을 취소할까요? 이미 이체했다면 취소만으로 돌려받지 못하니 고객센터에 알려 주세요.')) return;
@@ -199,12 +205,15 @@ function renderChargeReviews(items) {
   host.innerHTML = pending.map((item) => {
     const viewerSupport = item.chargeType !== 'selfCharge';
     const isBank = item.paymentMethod === 'bankTransfer';
+    const isVoucher = item.paymentMethod === 'baeminVoucher';
     const depositor = isBank ? ` · 입금자 ${escapeHtml(item.depositorName || '-')}` : '';
-    const donorDetail = viewerSupport
+    const donorDetail = isVoucher
+      ? `배민상품권 · SOOP 쪽지 보낸 아이디 ${escapeHtml(item.soopSenderId || '-')} · 확인 코드 ${escapeHtml(item.verifyCode || '-')} → 신청자 본인`
+      : viewerSupport
       ? `시청자 ${escapeHtml(item.soopDonorNickname || '-')} (${escapeHtml(item.soopDonorId || '-')})${depositor} → 인증 스트리머`
       : `${isBank ? '본인 계좌이체' : '본인 직접 후원'}${depositor} → 신청자 본인`;
-    const amountLabel = isBank ? `${Number(item.amountKrw || 0).toLocaleString('ko-KR')}원` : `별풍선 ${Number(item.starCount || 0).toLocaleString('ko-KR')}개`;
-    return `<article class="wallet-list-row wallet-review-row"><div><strong>${Number(item.cashAmount || 0).toLocaleString('ko-KR')}캐시 · ${amountLabel}</strong><span>${donorDetail} · ${formatDate(item.donationCompletedAt || item.updatedAt || item.createdAt)}</span><small>신청 번호: ${escapeHtml(item.requestId)}</small></div><div class="wallet-list-trailing"><b class="wallet-status-pill donationCompleted">후원 완료 알림</b><div class="wallet-review-actions"><button class="wallet-small-action" type="button" data-wallet-review="reject" data-wallet-request-id="${escapeHtml(item.requestId)}">거절</button><button class="wallet-small-action wallet-approve-action" type="button" data-wallet-review="approve" data-wallet-request-id="${escapeHtml(item.requestId)}">승인·캐시 지급</button></div></div></article>`;
+    const amountLabel = isBank || isVoucher ? `${Number(item.amountKrw || 0).toLocaleString('ko-KR')}원` : `별풍선 ${Number(item.starCount || 0).toLocaleString('ko-KR')}개`;
+    return `<article class="wallet-list-row wallet-review-row" data-wallet-method="${escapeHtml(item.paymentMethod || '')}"><div><strong>${Number(item.cashAmount || 0).toLocaleString('ko-KR')}캐시 · ${amountLabel}</strong><span>${donorDetail} · ${formatDate(item.donationCompletedAt || item.updatedAt || item.createdAt)}</span><small>신청 번호: ${escapeHtml(item.requestId)}</small></div><div class="wallet-list-trailing"><b class="wallet-status-pill donationCompleted">후원 완료 알림</b><div class="wallet-review-actions"><button class="wallet-small-action" type="button" data-wallet-review="reject" data-wallet-request-id="${escapeHtml(item.requestId)}">거절</button><button class="wallet-small-action wallet-approve-action" type="button" data-wallet-review="approve" data-wallet-request-id="${escapeHtml(item.requestId)}">승인·캐시 지급</button></div></div></article>`;
   }).join('');
   host.querySelectorAll('[data-wallet-review]').forEach((button) => {
     button.disabled = busy;
@@ -212,7 +221,10 @@ function renderChargeReviews(items) {
       const action = button.dataset.walletReview;
       const requestId = button.dataset.walletRequestId;
       const isApproval = action === 'approve';
-      const confirmation = isApproval
+      const voucherReview = button.closest('[data-wallet-method]')?.dataset.walletMethod === 'baeminVoucher';
+      const confirmation = isApproval && voucherReview
+        ? '쪽지로 받은 배민상품권을 배민 앱에 등록했고 금액이 신청과 같나요? 승인하면 신청자에게 캐시가 지급되고 되돌릴 수 없어요.'
+        : isApproval
         ? 'SOOP 실제 후원 내역의 후원자 정보와 수량을 대조했나요? 승인하면 해당 신청자에게 캐시가 지급됩니다.'
         : '이 충전 신청을 거절할까요? 완료 알림 상태의 신청만 거절할 수 있습니다.';
       if (!window.confirm(confirmation)) return;
@@ -252,13 +264,15 @@ function renderLedger(items) {
     const kind = String(item.kind || '');
     const chestPurchase = kind === 'treasureChestPurchase';
     const chestCancellation = kind === 'treasureChestCancellation';
-    const bankKind = kind === 'bankTransferCharge' || kind === 'bankTransferRefund';
-    const positive = kind === 'starBalloonCharge' || kind === 'bankTransferCharge' || chestCancellation;
+    const voucherKind = kind === 'baeminVoucherCharge';
+    const bankKind = kind === 'bankTransferCharge' || kind === 'bankTransferRefund' || voucherKind;
+    const positive = kind === 'starBalloonCharge' || kind === 'bankTransferCharge' || voucherKind || chestCancellation;
     const cashAmount = Number(item.cashAmount || 0);
     const title = chestPurchase
       ? `보물상자 ${Number(item.paidChestCount || 0)}개 구매${Number(item.bonusChestCount || 0) ? ` · 보너스 ${Number(item.bonusChestCount).toLocaleString('ko-KR')}개` : ''}`
       : chestCancellation
         ? `보물상자 ${Number(item.chestCount || 0)}개 취소`
+        : voucherKind ? '배민상품권 충전 승인'
         : bankKind ? (positive ? '계좌이체 충전 승인' : '계좌이체 환불 완료')
           : (positive ? '별풍선 충전 승인' : 'SOOP 반환 완료');
     const badge = chestPurchase ? '구매' : chestCancellation ? '취소' : (positive ? '지급' : '반환');
@@ -280,6 +294,7 @@ function renderWallet(data) {
   $('walletDonorNickname').value = isVerifiedStreamer ? (data.soopDonorNickname || '') : '';
   $('walletDonorId').value = isVerifiedStreamer ? (data.soopDonorId || '') : '';
   $('walletDepositorName').value = isVerifiedStreamer ? '' : (data.depositorName || '');
+  if (!$('walletVoucherSender').value) $('walletVoucherSender').value = data.soopSenderId || '';
   const remaining = Number(data.todayRemainingKrw);
   $('walletLimitMessage').textContent = `최소 1,000원 · 100원 단위 · 100원 = 1캐시${Number.isFinite(remaining) ? ` · 오늘 남은 한도 ${remaining.toLocaleString('ko-KR')}원` : ''}`;
   renderChargeRequests(data.requests || []);
@@ -305,13 +320,13 @@ function configureChargeExperience() {
   donorId.required = isVerifiedStreamer;
   if (isVerifiedStreamer) {
     $('walletChargeTabHint').textContent = '시청자의 계좌이체를 접수해 스트리머 본인 계정에 캐시를 적립합니다. 시청자 닉네임·아이디, 시청자 입금자명과 금액을 입력한 뒤 라이브에 QR을 보여 주세요.';
-    $('walletChargeIntroGuide').textContent = '인증 스트리머 계정입니다. 시청자 SOOP 닉네임·아이디와 시청자 입금자명·금액을 먼저 입력하고, 시청자가 라이브 화면의 QR로 이체하면 승인 캐시가 스트리머 본인 계정에 적립됩니다.';
+    $('walletChargeIntroGuide').textContent = '시청자가 라이브 화면의 QR로 이체하면 내 계정에 적립돼요.';
     $('walletDonationGuide').textContent = '입력한 시청자가 라이브 화면의 QR로 신청 금액을 이체한 뒤, 스트리머가 이체 완료를 알려 주세요. 아래 버튼은 관리자에게 검수 대기 알림을 보냅니다.';
     $('walletDepositorLabel').textContent = '시청자 입금자명';
     $('walletDepositorHint').textContent = '시청자의 은행 이체 화면에 표시되는 이름이에요. 관리자가 이 이름으로 입금을 확인하며, 이 신청에만 저장합니다.';
   } else {
     $('walletChargeTabHint').textContent = '일반 로그인 계정입니다. 금액과 입금자명을 입력해 신청한 뒤 QR로 이체하면, 관리자 확인 후 본인 계정에 캐시가 적립됩니다.';
-    $('walletChargeIntroGuide').textContent = '일반 로그인 계정입니다. 신청 후 입금 QR로 본인이 이체하고 이체 완료를 알려 주세요.';
+    $('walletChargeIntroGuide').textContent = 'QR로 이체하고 완료를 알려 주세요.';
     $('walletDonationGuide').textContent = 'QR을 스캔해 신청 금액을 입금자명 그대로 이체한 뒤 이체 완료를 눌러 주세요. 승인 캐시는 이 로그인 계정에 적립됩니다. 아래 버튼은 관리자에게 검수 대기 알림을 보냅니다.';
     $('walletDepositorLabel').textContent = '입금자명';
     $('walletDepositorHint').textContent = '은행 이체 화면에 표시되는 이름과 같게 적어 주세요. 관리자가 이 이름으로 입금을 확인합니다.';
@@ -415,7 +430,13 @@ $('walletRefresh').addEventListener('click', refreshWallet);
 function openChargeModal() {
   $('walletChargeIntro').hidden = false;
   $('walletChargeForm').hidden = true;
+  $('walletVoucherForm').hidden = true;
+  $('walletVoucherStep').hidden = true;
+  $('walletVoucherStep').dataset.requestId = '';
+  $('walletVoucherStatus').textContent = '';
+  $('walletVoucherStepStatus').textContent = '';
   $('walletDonationStep').hidden = true;
+  $('walletDonationDone').hidden = true;
   $('walletDonationStep').dataset.requestId = '';
   $('walletDonationComplete').disabled = false;
   $('walletDonationComplete').textContent = '이체 완료';
@@ -462,8 +483,10 @@ $('walletDonationComplete').addEventListener('click', async () => {
   try {
     await markDonationComplete({ requestId });
     completeButton.textContent = '알림 전송 완료';
-    $('walletDonationStatus').textContent = '이체 완료 알림을 보냈습니다. 관리자가 실제 입금 내역을 확인한 뒤 승인합니다.';
-    chargeStatus.textContent = '이체 완료 알림을 보냈습니다. 관리자가 실제 입금 내역을 확인한 뒤 승인합니다.';
+    $('walletDonationStatus').textContent = '';
+    // 알림을 보낸 뒤에는 이체 화면(QR)을 닫고 완료 화면으로 바꾼다.
+    $('walletDonationStep').hidden = true;
+    $('walletDonationDone').hidden = false;
     await refreshWallet();
   } catch (error) {
     completeButton.disabled = false;
@@ -557,4 +580,97 @@ $('walletSupportForm').addEventListener('submit', async (event) => {
   } finally {
     setBusy(false);
   }
+});
+
+// 2026-11-30 배민상품권 충전: 상품권 이미지는 SOOP 쪽지로만 받고 사이트·서버에는 올리지 않는다.
+const VOUCHER_NOTE_TARGET = 'skftodwocks2'; // 쪽지 받을 관리자 SOOP 아이디
+const VOUCHER_NOTE_URL = `https://note.sooplive.com/app/index.php?page=write&targetUserId=${encodeURIComponent(VOUCHER_NOTE_TARGET)}`;
+const VOUCHER_UNIT = 1000;
+const voucherStatus = $('walletVoucherStatus');
+
+function updateVoucherPreview() {
+  const amount = Number($('walletVoucherAmount').value);
+  $('walletVoucherCashPreview').textContent = Number.isSafeInteger(amount) && amount >= VOUCHER_UNIT && amount % VOUCHER_UNIT === 0
+    ? (amount / 100).toLocaleString('ko-KR') : '0';
+}
+function showVoucherStep(requestId, code, amountKrw) {
+  $('walletChargeIntro').hidden = true;
+  $('walletVoucherForm').hidden = true;
+  $('walletVoucherStep').hidden = false;
+  $('walletVoucherStep').dataset.requestId = requestId;
+  $('walletVoucherCode').textContent = code || '-';
+  $('walletVoucherSummary').textContent = amountKrw ? `· 상품권 ${amountKrw.toLocaleString('ko-KR')}원 → ${(amountKrw / 100).toLocaleString('ko-KR')}캐시` : '';
+  $('walletVoucherStepStatus').textContent = '';
+}
+// 새 탭이 아니라 팝업 창으로 연다. 팝업이 막히면 같은 주소 링크를 안내한다.
+function openVoucherNote() {
+  const w = 480; const h = 680;
+  const left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || w) - w) / 2));
+  const top = Math.max(0, Math.round((window.screenY || 0) + ((window.outerHeight || h) - h) / 2));
+  const popup = window.open(VOUCHER_NOTE_URL, 'soopVoucherNote', `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+  if (popup) { try { popup.opener = null; popup.focus(); } catch (_) { /* 무시 */ } return; }
+  const status = $('walletVoucherStepStatus');
+  status.textContent = '';
+  const a = document.createElement('a');
+  a.href = VOUCHER_NOTE_URL; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '여기를 눌러 SOOP 쪽지 창 열기';
+  status.append('팝업이 차단됐어요. ', a);
+}
+
+$('walletVoucherAmount').addEventListener('input', updateVoucherPreview);
+$('walletVoucherStart').addEventListener('click', () => {
+  $('walletChargeIntro').hidden = true;
+  $('walletVoucherForm').hidden = false;
+  updateVoucherPreview();
+});
+$('walletVoucherBack').addEventListener('click', () => {
+  $('walletVoucherForm').hidden = true;
+  $('walletChargeIntro').hidden = false;
+  voucherStatus.textContent = '';
+});
+$('walletVoucherNote').addEventListener('click', openVoucherNote);
+
+$('walletVoucherForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (busy) return;
+  const amountKrw = Number($('walletVoucherAmount').value);
+  const soopSenderId = $('walletVoucherSender').value.trim().toLowerCase();
+  if (!$('walletVoucherPolicy').checked) { voucherStatus.textContent = '안내 내용을 확인해 주세요.'; return; }
+  if (!Number.isSafeInteger(amountKrw) || amountKrw < VOUCHER_UNIT || amountKrw % VOUCHER_UNIT !== 0) {
+    voucherStatus.textContent = '상품권 금액을 1,000원 단위로 입력해 주세요.'; return;
+  }
+  if (!/^[a-z0-9_]{3,24}$/.test(soopSenderId)) { voucherStatus.textContent = 'SOOP 아이디를 확인해 주세요.'; return; }
+  setBusy(true);
+  $('walletVoucherSubmit').disabled = true;
+  voucherStatus.textContent = '충전 신청을 저장하고 있어요.';
+  try {
+    const response = await submitCharge({ requestId: createRequestId(), amountKrw, paymentMethod: 'baeminVoucher', soopSenderId });
+    $('walletVoucherPolicy').checked = false;
+    voucherStatus.textContent = '';
+    showVoucherStep(response.data.requestId, response.data.verifyCode, amountKrw);
+    await refreshWallet(true);
+  } catch (error) {
+    voucherStatus.textContent = error.message || '충전 신청을 저장하지 못했어요.';
+  } finally {
+    setBusy(false);
+    $('walletVoucherSubmit').disabled = false;
+  }
+});
+
+$('walletVoucherCancel').addEventListener('click', async () => {
+  const requestId = $('walletVoucherStep').dataset.requestId;
+  if (!requestId || !window.confirm('배민상품권 충전 신청을 취소할까요? 이미 쪽지를 보냈다면 고객센터에 알려 주세요.')) return;
+  try {
+    await cancelCharge({ requestId });
+    $('walletVoucherStep').hidden = true;
+    $('walletChargeIntro').hidden = false;
+    await refreshWallet();
+  } catch (error) { window.alert(`취소 실패: ${error.message || error}`); }
+});
+
+
+$('walletDoneClose').addEventListener('click', () => $('walletChargeModal').close());
+$('walletDoneHistory').addEventListener('click', () => {
+  $('walletChargeModal').close();
+  activateWalletTab($('walletTabRequests'));
+  $('walletPanelRequests').scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
