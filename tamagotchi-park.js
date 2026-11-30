@@ -245,10 +245,10 @@ async function main() {
     }));
     S.subs.push(onValue(ref(rtdb, `tamagotchiPark/taken/${S.room}`), (snap) => { S.takenSlot = Number(snap.val()) || -1; }));
   }
-  async function joinWith(streamerId, petId) {
+  async function joinWith(streamerId, petId, admin = false) {
     overlay('공원으로 걸어가는 중…');
     let out;
-    try { out = (await parkCall({ action: 'join', streamerId, petId })).data; }
+    try { out = (await parkCall(admin ? { action: 'join', admin: true } : { action: 'join', streamerId, petId })).data; }
     catch (e) { overlay('공원에 들어가지 못했어요', errMsg(e), [['다시 시도', () => void enter()], ['마을로', 'tamagotchi-world.html']]); return; }
     S.room = out.room; S.session = out.session; S.serverOffset = out.serverNow - Date.now(); S.picked = !!out.pickedToday; S.slotMs = out.snackSlotMs || S.slotMs;
     S.joined = true; S.lastSend = Date.now(); S.lastInput = Date.now();
@@ -256,6 +256,7 @@ async function main() {
     subscribe(); hideOverlay();
     if (out.guest) S.picked = true; // 손님 펫은 간식을 못 줍는다(흐리게 보이기만)
     if (out.bumped) toast('팬들이 데려온 펫과 교대했어요');
+    if (out.admin) { S.picked = true; toast(`관리자 몽실이와 공원 ${S.room.slice(1)}번 · 땅을 누르면 걸어가요`); return; }
     toast(out.guest ? `손님 몽실이와 공원 ${S.room.slice(1)}번 · 땅을 누르면 걸어가요` : `공원 ${S.room.slice(1)}번 · 땅을 누르면 걸어가요`);
   }
   async function enter() {
@@ -269,15 +270,16 @@ async function main() {
     let info;
     try { info = (await parkCall({ action: 'pets', streamerId })).data; }
     catch (e) { overlay('공원에 들어가지 못했어요', errMsg(e), [['다시 시도', () => void enter()], ['마을로', 'tamagotchi-world.html']]); return; }
-    const sid = info.streamer ? info.streamer.id : streamerId;
+    const wantPet = String(new URLSearchParams(location.search).get('p') || ''); // 팬페이지 "펫과 마을 나가기"로 데려온 펫
+    const chosen = info.pets.find((p) => p.petId === wantPet);
+    // 관리자: 데려온 펫이 없으면 관리자 펫이 자동으로 생겨 함께 들어간다(서버 기록 없음, 간식 줍기 없음)
+    if (info.admin && !chosen) { await joinWith('', '', true); return; }
     if (!info.pets.length) {
       // 2026-11-30: 공원은 펫 보유자만 입장(손님 입장 폐지)
       overlay(info.streamer ? '이 팬페이지에는 아직 내 펫이 없어요' : '함께 걸을 펫이 없어요', '공원은 펫과 함께일 때만 들어갈 수 있어요. 분양소에서 펫을 먼저 데려와 주세요.',
         [['분양소 가기', 'tamagotchi.html'], ['마을로', 'tamagotchi-world.html']]);
       return;
     }
-    const wantPet = String(new URLSearchParams(location.search).get('p') || ''); // 팬페이지 "펫과 마을 나가기"로 데려온 펫
-    const chosen = info.pets.find((p) => p.petId === wantPet);
     if (chosen) { await joinWith(info.streamer.id, chosen.petId); return; }
     if (info.pets.length === 1) { await joinWith(info.streamer.id, info.pets[0].petId); return; }
     overlay(`${info.streamer.nickname} 팬페이지의 펫`, '함께 산책할 펫을 골라 주세요.',
