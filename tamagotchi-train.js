@@ -189,7 +189,7 @@ export function mountTrainPanel(host, ctx) {
     }));
   }
 
-  // 이름 바꾸기: 인증 스트리머 본인만(서버가 다시 확인). 첫 1회 무료, 그다음 유료(가격은 서버 응답 nextRenameCash).
+  // 이름 바꾸기: 인증 스트리머 본인만(서버가 다시 확인). 2026-12-02부터 매번 유료(가격은 서버 응답 nextRenameCash).
   function renderRename(pet) {
     const show = !!pet && st.flow === 'ready';
     renameRow.hidden = !show; if (!show) { renameRow.replaceChildren(); return; }

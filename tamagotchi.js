@@ -354,12 +354,13 @@ function renderInfo(server, pub) {
   facts.append(el('h3', 'tg-block-title', '정보'));
   const dl = el('dl', 'tg-facts');
   const rows = [
-    ['분양비', `${cashText(server.adoptCash)} · 한 번만 내요`],
+    ['분양비', starterFree() ? '첫 친구는 무료 · 두 번째부터 ' + cashText(server.adoptCash) : `${cashText(server.adoptCash)} · 스트리머의 첫 친구는 무료`],
     ['함께 지내는 곳', pub.info.home],
     ['돌봐 주는 사람', pub.info.care],
     ['컨디션', pub.info.stats],
     ['기본 상호작용', `${base.length}종 · 처음부터 함께해요`],
     ['훈련소 상호작용', `${training.length}종 · 아이마다 따로 배워요(유료)`],
+    ['이름 바꾸기', `분양할 때 직접 지어요 · 이후 바꾸기는 ${cashText(10)}`],
     ['환불', '한 번 맞이한 친구의 분양비는 환불되지 않아요'],
   ];
   rows.forEach(([k, v]) => { dl.append(el('dt', '', k), el('dd', '', v)); });
@@ -375,13 +376,18 @@ function renderInfo(server, pub) {
   }
 
   const cta = el('div', 'tg-cta');
-  const adopt = el('button', 'tg-button tg-button-primary tg-cta-button', GIFT_TARGET_ID ? `🎁 ${pub.name} 선물하기 · ${cashText(server.adoptCash)}` : `${pub.name} 맞이하기 · 분양비 ${cashText(server.adoptCash)}`); adopt.type = 'button';
+  const adopt = el('button', 'tg-button tg-button-primary tg-cta-button', GIFT_TARGET_ID ? `🎁 ${pub.name} 선물하기 · ${cashText(server.adoptCash)}` : `${pub.name} 맞이하기 · ${starterFree() ? '무료' : '분양비 ' + cashText(server.adoptCash)}`); adopt.type = 'button';
   adopt.addEventListener('click', () => startAdopt(server.id, { color: state.color, name: '' }));
   cta.append(adopt);
   info.replaceChildren(head, colors, facts, inter, cta);
 }
 
 // ---------- 구매 흐름 ----------
+// 인증 스트리머 본인의 첫 펫은 무료(서버가 다시 판정). 선물·두 번째부터는 카탈로그 가격.
+function starterFree() { return !GIFT_TARGET_ID && state.server?.viewer?.starterFree === true; }
+function adoptPrice(server) { return starterFree() ? 0 : server.adoptCash; }
+function priceLabel(server) { return starterFree() ? '무료(첫 친구)' : cashText(server.adoptCash); }
+
 function currentState(server) {
   if (GIFT_TARGET_ID) {
     if (!state.server?.viewer?.canGift) return 'login';
@@ -392,7 +398,7 @@ function currentState(server) {
     isAnonymous: state.user ? state.user.isAnonymous : true,
     viewer: state.server?.viewer || null,
     balanceCash: state.server?.balanceCash,
-    priceCash: server.adoptCash,
+    priceCash: adoptPrice(server),
   });
 }
 
@@ -465,12 +471,15 @@ function openConfirm(server, selection) {
   nameInput.value = selection.name || '';
   const nameError = el('p', 'tg-field-error'); nameError.setAttribute('role', 'alert');
   const summary = el('p', 'tg-summary');
-  summary.append(gift ? '선물 · 내 통합 캐시 ' : '분양비 ', el('strong', '', cashText(server.adoptCash)), ` · ${streamer.nickname || streamer.id} 팬페이지에서 함께 지내요`);
-  const notice = el('p', 'tg-notice', '분양은 한 번 맞이하면 되돌릴 수 없어서 분양비는 환불되지 않아요. 결제 오류나 이중 차감은 자동으로 환불돼요. 훈련소에서 새로운 상호작용을 더 배울 수 있어요(유료).');
+  summary.append(gift ? '선물 · 내 통합 캐시 ' : '분양비 ', el('strong', '', gift ? cashText(server.adoptCash) : priceLabel(server)), ` · ${streamer.nickname || streamer.id} 팬페이지에서 함께 지내요`);
+  const free = !gift && starterFree();
+  const notice = el('p', 'tg-notice', (free
+    ? '첫 친구는 무료예요. 색과 이름은 지금 직접 고르고, 나중에 이름을 바꾸려면 ' + cashText(10) + '가 들어요.'
+    : '분양은 한 번 맞이하면 되돌릴 수 없어서 분양비는 환불되지 않아요. 결제 오류나 이중 차감은 자동으로 환불돼요.') + ' 훈련소에서 새로운 상호작용을 더 배울 수 있어요(유료).');
   const agreeLabel = el('label', 'tg-agree'); const agree = el('input'); agree.type = 'checkbox';
-  agreeLabel.append(agree, el('span', '', '분양비는 환불되지 않는다는 안내를 확인했어요'));
+  agreeLabel.append(agree, el('span', '', free ? '색과 이름은 나중에 바꾸려면 유료라는 안내를 확인했어요' : '분양비는 환불되지 않는다는 안내를 확인했어요'));
   const status = el('p', 'tg-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-  const pay = el('button', 'tg-button tg-button-primary', gift ? `내 캐시 ${cashText(server.adoptCash)}로 ${pub.name} 선물하기` : `${pub.name} 맞이하기 · ${cashText(server.adoptCash)}`); pay.type = 'button'; pay.disabled = true;
+  const pay = el('button', 'tg-button tg-button-primary', gift ? `내 캐시 ${cashText(server.adoptCash)}로 ${pub.name} 선물하기` : `${pub.name} 맞이하기 · ${free ? '무료' : cashText(server.adoptCash)}`); pay.type = 'button'; pay.disabled = true;
 
   function sync() {
     img.src = picked().image; img.alt = `${pub.name} ${picked().label}`;
@@ -495,6 +504,7 @@ function openConfirm(server, selection) {
       if (result.status !== 'adopted') throw new Error('분양 결과를 확인하지 못했어요.');
       clearRequestId(sessionStorage, REQUEST_KEY); clearIntent();
       state.server.balanceCash = Number(result.remainingCash) || 0;
+      if (result.starter && state.server.viewer) state.server.viewer.starterFree = false;
       state.busy = false; $('tgDialogClose').disabled = false;
       renderBalance();
       showSuccess(pub, picked(), name.value, streamer, state.server.balanceCash, gift);
@@ -510,7 +520,7 @@ function openConfirm(server, selection) {
 
   openDialog([
     ...heading(gift ? `${pub.name} 선물하기` : `${pub.name} 맞이하기`, gift
-      ? `${streamer.nickname || streamer.id}님에게 보낼 색과 이름을 골라 주세요. 스트리머는 이름을 한 번 무료로 바꿀 수 있어요. 선물한 사람은 공개되지 않아요.`
+      ? `${streamer.nickname || streamer.id}님에게 보낼 색과 이름을 골라 주세요. 이름을 나중에 바꾸려면 유료예요. 선물한 사람은 공개되지 않아요.`
       : '색을 고르고 이름을 지어 주세요. 팬들과 함께 오래 부를 이름이에요.'),
     preview, colorRow, nameLabel, nameInput, nameError, summary, notice, agreeLabel, status, pay,
   ]);
@@ -525,7 +535,7 @@ function showSuccess(pub, color, name, streamer, remaining, gift = false) {
   openDialog([
     el('p', 'eyebrow section-eyebrow', 'DONE'), el('h2', 'tg-dialog-title', gift ? '다마고치를 선물했어요!' : '새 가족이 생겼어요!'),
     art, el('p', 'tg-dialog-text', `이름 ${name} · 색 ${COLOR_LABELS[color.id] || color.label}. 이제 팬페이지에서 만날 수 있어요. 남은 통합 캐시 ${cashText(remaining)}`),
-    el('p', 'tg-notice', '이름은 나중에 팬페이지 다마고치 탭의 "✏️ 이름 바꾸기"에서 한 번 무료로 바꿀 수 있어요.'),
+    el('p', 'tg-notice', `이름은 팬페이지 다마고치 탭의 "✏️ 이름 바꾸기"에서 바꿀 수 있어요(${cashText(10)}).`),
     el('div', 'tg-dialog-actions', ''),
   ]);
   $('tgDialogBody').lastElementChild.append(go, back);
