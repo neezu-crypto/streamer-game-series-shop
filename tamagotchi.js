@@ -4,7 +4,7 @@ import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-functions.js';
 import { createToolController, TOOLS } from './tamagotchi-tools.js?v=20261130-hold1';
 import { createSound } from './tamagotchi-sound.js?v=20261113-tg-opt1';
-import { createMongsil } from './tamagotchi-pet.js?v=20261202-capefront';
+import { createMongsil } from './tamagotchi-pet.js?v=20261202-cape2';
 import { createScene } from './tamagotchi-scene.js?v=20261113-tg-walkfix2';
 import {
   normalizeNickname, resolvePurchaseState, getOrCreateRequestId, clearRequestId, shouldDiscardRequestId,

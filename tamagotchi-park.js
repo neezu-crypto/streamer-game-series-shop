@@ -4,7 +4,7 @@
 // - 서버 호출은 펫 목록·입장·간식 줍기뿐. 위치(목표점)·감정표현·따라가기는 내 세션 노드에 직접 쓴다(최소 1초 간격).
 // - 다른 펫은 받은 목표점까지 각자 화면에서 걸어가게 그린다. 따라가는 펫은 위치를 보내지 않고 앞 펫 기준으로 계산한다.
 import { Application, Assets, Container, Graphics, Sprite, Text } from './vendor/pixi-8.23.0.min.mjs';
-import { WEAR_ITEMS } from './tamagotchi-pet.js?v=20261202-capefront';
+import { WEAR_ITEMS } from './tamagotchi-pet.js?v=20261202-cape2';
 import { getApps, initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { ensureAppCheck } from './app-check.js?v=20261114-ac1';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
@@ -87,7 +87,10 @@ async function main() {
   const tex = {};
   const urls = { ground: cat.ground, ...cat.sprites };
   for (const c of COLORS) urls[`pet-${c}`] = `assets/tamagotchi/mongsil-${c}.svg`;
-  for (const id of Object.keys(WEAR_ITEMS)) urls[`wear-${id}`] = `assets/tamagotchi/wear/${id}.png`;
+  for (const [id, it] of Object.entries(WEAR_ITEMS)) {
+    urls[`wear-${id}`] = `assets/tamagotchi/wear/${it.img || id}.png`;
+    if (it.front) urls[`wear-${id}-front`] = `assets/tamagotchi/wear/${it.front.img}.png`; // 망토 앞 칼라
+  }
   await Promise.all(Object.entries(urls).map(async ([k, u]) => { tex[k] = await Assets.load(u); }));
 
   const world = new Container(); app.stage.addChild(world);
@@ -114,8 +117,8 @@ async function main() {
     // 펫 = 꾸미기 뒤(망토) + 몸 + 꾸미기 앞(머리·얼굴·목). 좌표는 몽실이 viewBox(80 20 1250 1100) 그대로 쓰고 한 번에 줄인다.
     p.sprite = new Container();
     const art = new Container(); const k = PET_W / 1250; art.scale.set(k); art.position.set(-PET_W / 2 - 80 * k, -PET_H + 6 - 20 * k);
-    const wearSprite = (id) => {
-      const it = WEAR_ITEMS[id]; const w = new Sprite(tex[`wear-${id}`]); w.anchor.set(0.5);
+    const wearSprite = (id, front) => {
+      const it = front ? WEAR_ITEMS[id].front : WEAR_ITEMS[id]; const w = new Sprite(tex[front ? `wear-${id}-front` : `wear-${id}`]); w.anchor.set(0.5);
       // 공원 펫은 96px로 작아서 머리 꾸미기만 키운다(아래쪽을 머리에 붙인 채 위로 커짐). 돌봄 화면 좌표표는 그대로.
       const big = it.slot === 'head' ? HEAD_WEAR_SCALE : 1;
       const f = Math.min(it.w / w.texture.width, it.h / w.texture.height) * big; w.scale.set(f); // 이미지 비율 유지(meet)
@@ -125,6 +128,7 @@ async function main() {
     const ok = (slot) => { const id = wear[slot]; return WEAR_ITEMS[id] && WEAR_ITEMS[id].slot === slot ? id : ''; };
     if (ok('back')) art.addChild(wearSprite(ok('back')));
     const body = new Sprite(tex[key]); body.position.set(80, 20); body.width = 1250; body.height = 1100; art.addChild(body);
+    if (ok('back') && WEAR_ITEMS[ok('back')].front) art.addChild(wearSprite(ok('back'), true));
     for (const slot of ['neck', 'face', 'head']) if (ok(slot)) art.addChild(wearSprite(ok(slot)));
     p.sprite.addChild(art);
     p.shadow = new Graphics().ellipse(6, 0, 28, 9).fill({ color: 0x3c4678, alpha: 0.25 });

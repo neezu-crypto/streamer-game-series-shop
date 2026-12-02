@@ -38,9 +38,11 @@ export const WEAR_ITEMS = Object.freeze({
   hat: { slot: 'head', x: 455, y: 40, w: 420, h: 292, rot: -6 },
   glasses: { slot: 'face', x: 393, y: 405, w: 557, h: 233 },
   necklace: { slot: 'neck', x: 541, y: 675, w: 260, h: 359 },
-  cape: { slot: 'back', x: 86, y: 360, w: 1150, h: 772 },
+  // 망토는 뒷자락(몸 뒤)+앞 칼라·리본(몸 앞) 두 장. 상점 아이콘 cape.png는 두 장을 합친 그림(2026-12-02).
+  cape: { slot: 'back', img: 'cape-back', x: 80, y: 482, w: 941, h: 476, front: { img: 'cape-front', x: 343, y: 498, w: 415, h: 189 } },
 });
 export const wearImageUrl = (id) => new URL(`./assets/tamagotchi/wear/${id}.png`, import.meta.url).href;
+const wearLayerUrl = (it, id) => wearImageUrl(it.img || id);
 
 export function createMongsil(container, { color = 'cream', reduced = false, wear = null } = {}) {
 const OUT='#764C37', CREAM='#FCECD4', SW=17;
@@ -155,17 +157,9 @@ function setWear(next){
   wearNow={};const src=next&&typeof next==='object'?next:{};
   wearBack.replaceChildren();wearFront.replaceChildren();
   for(const slot of ['back','neck','face','head']){const id=src[slot];const it=WEAR_ITEMS[id];if(!it||it.slot!==slot)continue;wearNow[slot]=id;
-   const img=el('image',{href:wearImageUrl(id),x:it.x,y:it.y,width:it.w,height:it.h,'data-slot':slot,preserveAspectRatio:'xMidYMid meet'},slot==='back'?wearBack:wearFront);
-   if(it.rot)img.setAttribute('transform',`rotate(${it.rot} ${it.x+it.w/2} ${it.y+it.h/2})`);}
-  // 2026-12-02: 망토는 몸 뒤 그림 + 목 띠·리본(앞자락)을 몸 앞에 벡터로 한 겹 더 그린다(입었을 때 앞부분이 펫 위로 보이게).
-  if(wearNow.back==='cape'){const g=el('g',{class:'tg-wear-cape-front','data-slot':'back'},wearFront);
-   const BL='#bfe5f7',INK='#6b4a33',band='M455 700 Q671 770 887 700';
-   el('path',{d:band,fill:'none',stroke:INK,'stroke-width':52,'stroke-linecap':'round'},g);
-   el('path',{d:band,fill:'none',stroke:BL,'stroke-width':32,'stroke-linecap':'round'},g);
-   for(const d of ['M650 742 Q600 820 585 880 Q610 872 625 890 Q640 820 668 752Z','M692 742 Q742 820 757 880 Q732 872 717 890 Q702 820 674 752Z',
-     'M671 742 C620 690 545 700 560 750 C572 790 630 770 671 742Z','M671 742 C722 690 797 700 782 750 C770 790 712 770 671 742Z'])
-    el('path',{d,fill:BL,stroke:INK,'stroke-width':10,'stroke-linejoin':'round'},g);
-   el('ellipse',{cx:671,cy:744,rx:22,ry:20,fill:'#9fd3ee',stroke:INK,'stroke-width':10},g);}
+   const img=el('image',{href:wearLayerUrl(it,id),x:it.x,y:it.y,width:it.w,height:it.h,'data-slot':slot,preserveAspectRatio:'xMidYMid meet'},slot==='back'?wearBack:wearFront);
+   if(it.rot)img.setAttribute('transform',`rotate(${it.rot} ${it.x+it.w/2} ${it.y+it.h/2})`);
+   if(it.front)el('image',{href:wearImageUrl(it.front.img),x:it.front.x,y:it.front.y,width:it.front.w,height:it.front.h,'data-slot':slot,preserveAspectRatio:'xMidYMid meet'},wearFront);}
   syncWear();}
 function syncWear(){let hide=false;try{hide=COND[cond].acc.includes('bandage');}catch(_){/* 초기화 전 */}
   for(const n of wearFront.children)if(n.dataset.slot==='head')n.style.display=hide?'none':'';}
