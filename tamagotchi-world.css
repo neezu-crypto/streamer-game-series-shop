@@ -297,3 +297,7 @@ svg.tw-ground { display: block; }
 .tw-map-wrap:fullscreen .tw-fullscreen { right: 14px; bottom: 14px; }
 .tw-map-wrap:-webkit-full-screen { display: grid; place-items: center; width: 100vw; height: 100vh; background: #2f3b2a; }
 .tw-map-wrap:-webkit-full-screen .tw-map { width: min(100vw, calc(100vh * var(--tw-r, 1.6))); border-radius: 0; border: 0; }
+/* 2026-12-03 모바일: 지도 폭 계산(창 높이×비율)이 그리드 칸을 넓혀 페이지가 옆으로 넘치던 문제 — 칸을 화면 폭 안으로 고정 */
+.tw-page .tw-world { grid-template-columns: minmax(0, 1fr); }
+.tw-page .tw-map-wrap, .tw-page .tw-place-list { min-width: 0; }
+.tw-map-wrap .tw-map.is-m { width: min(100%, 520px, calc((100dvh - 24px) * var(--tw-r, .5625))); }
