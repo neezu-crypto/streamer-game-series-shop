@@ -3,7 +3,7 @@
 // - 흐름: 펫 고르기 → 배경·프레임·스트리머 이름 → 3·2·1 네 번 촬영 → 스티커 붙이기 → 완성(앞면) → 뒤집어 사인(뒷면) → 앨범.
 // - 움직임은 경과 시간 기준(setTimeout·CSS 전환), 동작 줄이기면 카운트다운 숫자 애니메이션·뒤집기 전환 없음.
 import { resolveGemShopTarget, COLOR_LABELS } from './tamagotchi-logic.mjs?v=20261116-tg-dist1';
-import { createMongsil } from './tamagotchi-pet.js?v=20261202-cape3';
+import { createMongsil } from './tamagotchi-pet.js?v=20261202-ribbon1';
 import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-guest1';
 
 const STREAMER_RE = /^[a-z0-9_-]{1,64}$/;

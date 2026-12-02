@@ -34,7 +34,7 @@ export const COLORS_BY_ID = { cream: ['#FCECD4', '#FCB5B5'], pink: ['#FFD9DF', '
 // 보석 상점 꾸미기(제미나이 일러스트, assets/tamagotchi/wear). 슬롯 → 아이템 → 펫 좌표(viewBox 80 20 1250 1100) 위치·크기.
 // 망토(back)는 몸 뒤, 나머지는 얼굴·소품 위에 그린다. 아파서 붕대를 감으면 머리 꾸미기는 잠시 숨긴다.
 export const WEAR_ITEMS = Object.freeze({
-  ribbon: { slot: 'head', x: 690, y: 70, w: 300, h: 237, rot: 14 },
+  ribbon: { slot: 'head', x: 610, y: 105, w: 300, h: 237, rot: 10 },
   hat: { slot: 'head', x: 455, y: 40, w: 420, h: 292, rot: -6 },
   glasses: { slot: 'face', x: 393, y: 405, w: 557, h: 233 },
   necklace: { slot: 'neck', x: 541, y: 675, w: 260, h: 359 },

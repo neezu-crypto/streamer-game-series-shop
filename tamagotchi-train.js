@@ -2,7 +2,7 @@
 // 가격·판매 여부·배운 목록은 서버 응답만 믿는다. 체험은 서버를 부르지 않는다.
 import { createToolController, TOOLS } from './tamagotchi-tools.js?v=20261130-hold1';
 import { createSound, SOUNDS } from './tamagotchi-sound.js?v=20261113-tg-opt1';
-import { createMongsil } from './tamagotchi-pet.js?v=20261202-cape3';
+import { createMongsil } from './tamagotchi-pet.js?v=20261202-ribbon1';
 import { createScene } from './tamagotchi-scene.js?v=20261113-tg-walkfix2';
 import {
   resolveTrainState, trainTotal, learnableIds, trainSignature, getTrainRequestId, clearRequestId,
