@@ -283,3 +283,16 @@ svg.tw-ground { display: block; }
 .tw-preview-note { margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: rgba(90, 70, 60, .08); font-size: 13px; font-weight: 700; text-align: center; }
 .is-preview .tg-stage, .is-preview .tw-hosp-stage, .is-preview canvas { pointer-events: none; }
 .is-preview button:disabled[data-preview-locked], .is-preview input:disabled[data-preview-locked], .is-preview select:disabled[data-preview-locked] { opacity: .5; cursor: not-allowed; }
+
+/* 2026-12-03 마을 지도 창 가득 채우기 + 원할 때 전체화면 */
+.tw-page .tw-main.tw-main { max-width: none; }
+.tw-map-wrap { position: relative; }
+.tw-map-wrap .tw-map { width: min(100%, calc((100dvh - 24px) * var(--tw-r, 1.6))); margin: 0 auto; max-width: none; }
+.tw-fullscreen { position: absolute; z-index: 7; right: max(10px, calc((100% - min(100%, calc((100dvh - 24px) * var(--tw-r, 1.6)))) / 2 + 10px)); bottom: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid #7a5a3f; border-radius: 14px; background: rgba(255, 250, 240, .92); color: #5b3f2b; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 3px 0 rgba(122, 90, 63, .2); }
+.tw-fullscreen:hover { background: #fff; }
+.tw-fullscreen:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+.tw-map-wrap:fullscreen { display: grid; place-items: center; width: 100vw; height: 100vh; background: #2f3b2a; }
+.tw-map-wrap:fullscreen .tw-map { width: min(100vw, calc(100vh * var(--tw-r, 1.6))); border-radius: 0; border: 0; }
+.tw-map-wrap:fullscreen .tw-fullscreen { right: 14px; bottom: 14px; }
+.tw-map-wrap:-webkit-full-screen { display: grid; place-items: center; width: 100vw; height: 100vh; background: #2f3b2a; }
+.tw-map-wrap:-webkit-full-screen .tw-map { width: min(100vw, calc(100vh * var(--tw-r, 1.6))); border-radius: 0; border: 0; }

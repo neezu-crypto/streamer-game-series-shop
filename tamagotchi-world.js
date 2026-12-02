@@ -128,6 +128,7 @@ function renderMap() {
   state.district = cur.id;
   const ratio = (cur.layers?.[kind]?.ratio) || (kind === 'm' ? [9, 16] : [16, 10]);
   map.className = `tw-map is-${kind}`; map.style.aspectRatio = `${ratio[0]} / ${ratio[1]}`;
+  $('twMapWrap').style.setProperty('--tw-r', String(ratio[0] / ratio[1])); // 창 가득 채우기: 비율을 지키며 화면 높이까지 키운다
   const left = neighbor(world, cur.id, 'left'); const right = neighbor(world, cur.id, 'right');
   const track = el('div', 'tw-track');
   const panes = [left, cur, right].map((d, n) => { const p = d ? districtPane(d, kind) : el('div', 'tw-pane is-edge'); p.style.left = `${(n - 1) * 100}%`; if (n !== 1) { p.inert = true; p.setAttribute('aria-hidden', 'true'); } return p; });
@@ -230,6 +231,18 @@ function bindMapDrag() {
   });
 }
 bindMapDrag();
+// 2026-12-03 전체화면: 원할 때만(브라우저는 사용자가 누를 때만 허용). 지원하지 않는 기기(아이폰 사파리 등)는 버튼을 숨긴다.
+(function bindFullscreen() {
+  const wrap = $('twMapWrap'); const btn = $('twFullscreen');
+  const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const exit = () => (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+  if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return;
+  btn.hidden = false;
+  btn.addEventListener('click', () => { if (fsEl()) exit(); else Promise.resolve(req.call(wrap)).catch(() => toast?.('전체화면을 열지 못했어요.')); });
+  const sync = () => { const on = fsEl() === wrap; btn.textContent = on ? '✕' : '⛶'; const t = on ? '전체화면 끝내기' : '전체화면으로 보기'; btn.title = t; btn.setAttribute('aria-label', t); };
+  document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+})();
 // 공개 전 장소(status soon)는 넣지 않는다. 지금 목록은 모두 열린 장소.
 function visiblePlaces() { return (state.world?.places || []).filter((p) => p.status !== 'soon'); }
 
@@ -269,6 +282,8 @@ function renderPage() {
     show(box); return;
   }
   notice.hidden = true; notice.replaceChildren(); world.hidden = false;
+  // 처음 열릴 때 한 번: 지도가 창에 꽉 차게 지도 위치로 스크롤(장소 패널 주소로 들어온 경우는 그대로)
+  if (!renderPage.scrolled && !location.hash) { renderPage.scrolled = true; requestAnimationFrame(() => $('twMapWrap').scrollIntoView({ block: 'center', behavior: 'auto' })); }
   renderMap();
 }
 

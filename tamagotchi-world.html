@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="tamagotchi.css?v=20261124-tg-dry2">
   <script src="https://developers.kakao.com/sdk/js/kakao.js"></script>
   <script type="module" src="shop-login.js?v=20261128-kit4"></script>
-  <link rel="stylesheet" href="tamagotchi-world.css?v=20261130-tg-preview1">
-  <script type="module" src="tamagotchi-world.js?v=20261202-ribbon1"></script>
+  <link rel="stylesheet" href="tamagotchi-world.css?v=20261203-full">
+  <script type="module" src="tamagotchi-world.js?v=20261203-full"></script>
 </head>
 <body class="tg-page tw-page">
   <header class="site-header">
@@ -45,7 +45,10 @@
     </div>
 
     <section id="twWorld" class="tw-world" hidden aria-label="다마고치 마을 지도">
-      <div id="twMap" class="tw-map"></div>
+      <div id="twMapWrap" class="tw-map-wrap">
+        <div id="twMap" class="tw-map"></div>
+        <button id="twFullscreen" class="tw-fullscreen" type="button" hidden aria-label="전체화면으로 보기" title="전체화면으로 보기">⛶</button>
+      </div>
       <nav id="twPlaces" class="tw-place-list" aria-label="장소 목록"></nav>
     </section>
   </main>
