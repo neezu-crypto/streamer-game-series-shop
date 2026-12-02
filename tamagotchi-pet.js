@@ -39,7 +39,7 @@ export const WEAR_ITEMS = Object.freeze({
   glasses: { slot: 'face', x: 393, y: 405, w: 557, h: 233 },
   necklace: { slot: 'neck', x: 541, y: 675, w: 260, h: 359 },
   // 망토는 뒷자락(몸 뒤)+앞 칼라·리본(몸 앞) 두 장. 상점 아이콘 cape.png는 두 장을 합친 그림(2026-12-02).
-  cape: { slot: 'back', img: 'cape-back', x: 80, y: 482, w: 941, h: 476, front: { img: 'cape-front', x: 343, y: 498, w: 415, h: 189 } },
+  cape: { slot: 'back', img: 'cape-back', x: 80, y: 586, w: 1152, h: 583, front: { img: 'cape-front', x: 373, y: 606, w: 566, h: 258 } },
 });
 export const wearImageUrl = (id) => new URL(`./assets/tamagotchi/wear/${id}.png`, import.meta.url).href;
 const wearLayerUrl = (it, id) => wearImageUrl(it.img || id);

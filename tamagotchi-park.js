@@ -4,7 +4,7 @@
 // - 서버 호출은 펫 목록·입장·간식 줍기뿐. 위치(목표점)·감정표현·따라가기는 내 세션 노드에 직접 쓴다(최소 1초 간격).
 // - 다른 펫은 받은 목표점까지 각자 화면에서 걸어가게 그린다. 따라가는 펫은 위치를 보내지 않고 앞 펫 기준으로 계산한다.
 import { Application, Assets, Container, Graphics, Sprite, Text } from './vendor/pixi-8.23.0.min.mjs';
-import { WEAR_ITEMS } from './tamagotchi-pet.js?v=20261202-cape2';
+import { WEAR_ITEMS } from './tamagotchi-pet.js?v=20261202-cape3';
 import { getApps, initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { ensureAppCheck } from './app-check.js?v=20261114-ac1';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
