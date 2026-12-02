@@ -360,7 +360,11 @@ function renderInfo(server, pub) {
     ['컨디션', pub.info.stats],
     ['기본 상호작용', `${base.length}종 · 처음부터 함께해요`],
     ['훈련소 상호작용', `${training.length}종 · 아이마다 따로 배워요(유료)`],
+    ['색', '분양할 때 골라요 · 이후에는 바꿀 수 없어요'],
     ['이름 바꾸기', `분양할 때 직접 지어요 · 이후 바꾸기는 ${cashText(10)}`],
+    ['하트 보석', '돌보다 보면 가끔 나와 팬페이지 금고에 모여요 · 보석 상점에서 꾸미기·간식으로 써요'],
+    ['다마고치 마을', '훈련소·보석 상점·펫 병원·몽글필름·공원에 데려갈 수 있어요'],
+    ['선물', '팬도 인증 스트리머 팬페이지의 "🎁 스트리머에게 선물"로 분양해 줄 수 있어요'],
     ['환불', '한 번 맞이한 친구의 분양비는 환불되지 않아요'],
   ];
   rows.forEach(([k, v]) => { dl.append(el('dt', '', k), el('dd', '', v)); });
@@ -474,10 +478,10 @@ function openConfirm(server, selection) {
   summary.append(gift ? '선물 · 내 통합 캐시 ' : '분양비 ', el('strong', '', gift ? cashText(server.adoptCash) : priceLabel(server)), ` · ${streamer.nickname || streamer.id} 팬페이지에서 함께 지내요`);
   const free = !gift && starterFree();
   const notice = el('p', 'tg-notice', (free
-    ? '첫 친구는 무료예요. 색과 이름은 지금 직접 고르고, 나중에 이름을 바꾸려면 ' + cashText(10) + '가 들어요.'
+    ? '첫 친구는 무료예요. 색과 이름은 지금 직접 골라요. 색은 나중에 바꿀 수 없고, 이름은 ' + cashText(10) + '로 바꿀 수 있어요.'
     : '분양은 한 번 맞이하면 되돌릴 수 없어서 분양비는 환불되지 않아요. 결제 오류나 이중 차감은 자동으로 환불돼요.') + ' 훈련소에서 새로운 상호작용을 더 배울 수 있어요(유료).');
   const agreeLabel = el('label', 'tg-agree'); const agree = el('input'); agree.type = 'checkbox';
-  agreeLabel.append(agree, el('span', '', free ? '색과 이름은 나중에 바꾸려면 유료라는 안내를 확인했어요' : '분양비는 환불되지 않는다는 안내를 확인했어요'));
+  agreeLabel.append(agree, el('span', '', free ? '색은 바꿀 수 없고 이름 바꾸기는 유료라는 안내를 확인했어요' : '분양비는 환불되지 않는다는 안내를 확인했어요'));
   const status = el('p', 'tg-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const pay = el('button', 'tg-button tg-button-primary', gift ? `내 캐시 ${cashText(server.adoptCash)}로 ${pub.name} 선물하기` : `${pub.name} 맞이하기 · ${free ? '무료' : cashText(server.adoptCash)}`); pay.type = 'button'; pay.disabled = true;
 
