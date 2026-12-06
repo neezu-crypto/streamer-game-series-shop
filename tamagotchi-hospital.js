@@ -120,11 +120,15 @@ export function mountHospitalPanel(host, ctx) {
     if (visitKinds.length) {
       const row = el('div', 'tw-hosp-visits');
       for (const [kind, label] of visitKinds) {
-        const b = el('button', 'tg-button', label); b.type = 'button'; b.disabled = st.busy;
-        b.addEventListener('click', () => visit(kind));
+        const stroking = kind === 'pet' && st.stroke;
+        const b = el('button', `tg-button${stroking ? ' tg-button-primary is-armed' : ''}`, stroking ? '🤲 쓰다듬는 중 · 그만하기' : label); b.type = 'button'; b.disabled = st.busy;
+        b.setAttribute('aria-pressed', String(!!stroking));
+        //  2026-12-07: 쓰다듬기는 버튼으로 손을 든 뒤 펫 위를 직접 문질러야 전해진다.
+        b.addEventListener('click', () => (kind === 'pet' ? toggleStroke() : visit(kind)));
         row.append(b);
       }
       list.push(row);
+      if (st.stroke) list.push(el('small', 'tw-hosp-why', '펫 위를 손가락이나 마우스로 문질러 쓰다듬어 주세요.'));
       if (v.visit && visitKinds.length < VISITS.length) list.push(el('small', 'tw-hosp-why', '말 걸기·응원은 훈련소에서 배우면 병문안에 쓸 수 있어요.'));
     }
     actions.replaceChildren(...list);
@@ -171,6 +175,36 @@ export function mountHospitalPanel(host, ctx) {
     status.textContent = '병문안 마음을 전하는 중…';
     clearTimeout(visitTimer); visitTimer = setTimeout(() => void flushVisits(), VISIT_FLUSH_MS);
   }
+  //  직접 쓰다듬기: 손을 든 상태에서 펫 위를 문지른 거리가 쌓이면 한 번 쓰다듬은 것으로 센다(서버 한도는 그대로).
+  const STROKE_PX = 160;
+  let strokeDist = 0; let strokeLast = null; let strokeId = null;
+  function toggleStroke() {
+    if (!hasAccount()) { ctx.openLogin(); return; }
+    st.stroke = !st.stroke; strokeDist = 0; strokeLast = null;
+    stage.classList.toggle('is-stroking', st.stroke);
+    status.textContent = st.stroke ? '펫을 문질러 쓰다듬어 주세요.' : '';
+    render();
+  }
+  function strokePoint(e) {
+    const r = petBox.getBoundingClientRect(); const pad = r.width * 0.15;
+    return e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad;
+  }
+  stage.addEventListener('pointerdown', (e) => {
+    if (!st.stroke || st.preview) return;
+    strokeId = e.pointerId; strokeLast = { x: e.clientX, y: e.clientY };
+    try { stage.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!st.stroke || e.pointerId !== strokeId || !strokeLast) return;
+    const dx = e.clientX - strokeLast.x; const dy = e.clientY - strokeLast.y; strokeLast = { x: e.clientX, y: e.clientY };
+    if (!strokePoint(e)) return;
+    strokeDist += Math.hypot(dx, dy);
+    petBox.classList.add('is-stroked');
+    if (strokeDist >= STROKE_PX) { strokeDist = 0; visit('pet'); }
+  });
+  const strokeEnd = (e) => { if (e.pointerId !== strokeId) return; strokeId = null; strokeLast = null; petBox.classList.remove('is-stroked'); };
+  stage.addEventListener('pointerup', strokeEnd); stage.addEventListener('pointercancel', strokeEnd);
   async function flushVisits() {
     clearTimeout(visitTimer); visitTimer = 0;
     const batch = Object.entries(visitQueue).map(([kind, n]) => ({ kind, n: Math.min(10, n) }));

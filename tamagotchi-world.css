@@ -301,3 +301,10 @@ svg.tw-ground { display: block; }
 .tw-page .tw-world { grid-template-columns: minmax(0, 1fr); }
 .tw-page .tw-map-wrap, .tw-page .tw-place-list { min-width: 0; }
 .tw-map-wrap .tw-map.is-m { width: min(100%, 520px, calc((100dvh - 24px) * var(--tw-r, .5625))); }
+
+/* 병원 직접 쓰다듬기(2026-12-07) */
+.tw-hosp-stage.is-stroking{cursor:grab;touch-action:none;box-shadow:inset 0 0 0 3px #f58cac88}
+.tw-hosp-stage.is-stroking:active{cursor:grabbing}
+.tw-hosp-pet{transition:transform .18s ease-out}
+.tw-hosp-pet.is-stroked{transform:scale(1.03,.97)}
+@media (prefers-reduced-motion:reduce){.tw-hosp-pet{transition:none}.tw-hosp-pet.is-stroked{transform:none}}
