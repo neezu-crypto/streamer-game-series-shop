@@ -308,3 +308,5 @@ svg.tw-ground { display: block; }
 .tw-hosp-pet{transition:transform .18s ease-out}
 .tw-hosp-pet.is-stroked{transform:scale(1.03,.97)}
 @media (prefers-reduced-motion:reduce){.tw-hosp-pet{transition:none}.tw-hosp-pet.is-stroked{transform:none}}
+.tw-train-hospital{display:grid;gap:8px;justify-items:center;text-align:center;padding:22px 16px;border:1px solid #f58cac40;border-radius:16px;background:#fff6f8}
+.tw-train-hospital p{margin:0}

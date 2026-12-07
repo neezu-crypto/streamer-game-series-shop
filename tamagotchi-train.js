@@ -135,12 +135,37 @@ export function mountTrainPanel(host, ctx) {
   window.addEventListener('resize', onResize);
 
   // ---------- 그리기 ----------
+  //  2026-12-07: 입원 중인 펫은 훈련소로 부를 수 없다. 고를 때마다 돌봄 상태를 한 번 확인한다(펫별 1분 캐시).
+  const hospitalCheck = new Map();
+  function hospitalOf(pet) {
+    if (!pet || pet.preview || typeof ctx.careCall !== 'function') return null;
+    const hit = hospitalCheck.get(pet.petId);
+    if (hit && (hit.pending || Date.now() - hit.at < 60000)) return hit;
+    const entry = { pending: true, at: Date.now(), until: 0 }; hospitalCheck.set(pet.petId, entry);
+    ctx.careCall({ action: 'status', streamerId: st.streamerId, petId: pet.petId })
+      .then((res) => { const d = res?.data || {}; entry.until = d.condition === 'hospital' ? Number(d.hospitalUntil) || 1 : 0; })
+      .catch(() => { entry.until = 0; })
+      .finally(() => { entry.pending = false; entry.at = Date.now(); render(); });
+    return entry;
+  }
+  const hospitalNote = el('div', 'tw-train-hospital'); hospitalNote.hidden = true;
   function render() {
     if (st.destroyed) return;
     st.flow = flowNow();
     renderWho();
     const pet = currentPet();
-    const ready = !!pet && !st.loading && !st.error;
+    const hosp = !st.loading && !st.error ? hospitalOf(pet) : null;
+    const inHospital = !!hosp && !hosp.pending && hosp.until > 0;
+    if (!hospitalNote.isConnected) stage.before(hospitalNote);
+    hospitalNote.hidden = !inHospital && !(hosp && hosp.pending);
+    if (hosp && hosp.pending) hospitalNote.replaceChildren(el('p', 'tg-status', '다마고치 상태를 확인하고 있어요…'));
+    else if (inHospital) {
+      const h = hosp.until > 1 ? Math.max(1, Math.ceil((hosp.until - Date.now()) / 3600000)) : 0;
+      const name = pet.name || '다마고치';
+      const link = el('a', 'tg-button tg-button-primary', '🏥 펫 병원으로 가기'); link.href = `tamagotchi-world.html?s=${encodeURIComponent(st.streamerId)}&p=${encodeURIComponent(pet.petId)}#hospital`;
+      hospitalNote.replaceChildren(el('strong', '', `🏥 ${name}${josa(name, '은', '는')} 입원 중이라 훈련소에 올 수 없어요.`), el('p', '', h ? `${h}시간 뒤 퇴원하면 다시 훈련할 수 있어요.` : '퇴원하면 다시 훈련할 수 있어요.'), link);
+    }
+    const ready = !!pet && !st.loading && !st.error && !inHospital && !(hosp && hosp.pending);
     stage.hidden = !ready; learnedRow.hidden = !ready; grid.hidden = !ready; summary.hidden = !ready;
     renderRename(ready ? pet : null);
     if (ready) { ensureStage(pet); renderPets(); renderLearned(pet); renderGrid(pet); renderSummary(pet); } else { petsRow.replaceChildren(); if (st.pets.length) renderPets(); }
