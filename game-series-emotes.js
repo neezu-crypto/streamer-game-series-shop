@@ -184,12 +184,14 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
 
   function readFanpageContext(value = window.__streamerFanPageEmotes) {
     if (gameId !== 'streamerFanPage' || !value || typeof value !== 'object') {
-      return { streamerId: '', isStreamerOwner: false, decorations: [] };
+      return { streamerId: '', isStreamerOwner: false, decorations: [], layout: 0, previewing: false };
     }
     return {
       streamerId: String(value.streamerId || '').trim().toLowerCase(),
       isStreamerOwner: value.isStreamerOwner === true,
-      decorations: Array.isArray(value.decorations) ? value.decorations : []
+      decorations: Array.isArray(value.decorations) ? value.decorations : [],
+      layout: [1, 2, 3, 4, 5].includes(Number(value.layout)) ? Number(value.layout) : 0,
+      previewing: value.previewing === true
     };
   }
 
@@ -216,6 +218,7 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
     }
     launcher.hidden = !next.streamerId || !!window.obsstudio || new URLSearchParams(location.search).get('view') === '1';
     decorationStage.hidden = !next.streamerId;
+    fanStickers.onContext();
     updatePickerHint();
     renderFanpageDecorations();
     window.requestAnimationFrame(updateFanpageDecorationPositions);
@@ -225,7 +228,9 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
   function updatePickerHint() {
     hint.textContent = gameId === 'streamerFanPage' && fanpageContext.isStreamerOwner
       ? '스티커를 끌어 놓으면 내 팬페이지에 계속 붙어 있어요. 다시 끌어 이동할 수 있어요.'
-      : '사용할 스티커를 끌어 원하는 곳에 놓아 주세요.';
+      : fanStickers.accepting()
+        ? '스티커를 끌어 놓으면 지금 보는 곳에 내 스티커 1장이 붙어요. 다시 놓으면 옮겨져요.'
+        : '사용할 스티커를 끌어 원하는 곳에 놓아 주세요.';
   }
 
   function clampUnit(value) {
@@ -256,6 +261,10 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
         if (!event || !event.eventId) return;
         const ageMs = Date.now() - Number(event.createdAt || 0);
         if (ageMs < 0 || ageMs >= Number(event.durationMs || DISPLAY_MS)) return;
+        if (event.type === 'fan-sticker') {
+          fanStickers.onEvent(event);
+          return;
+        }
         if (event.type === 'fanpage-decoration') {
           if (gameId === 'streamerFanPage') {
             const pending = pendingFanpageAdds.get(String(event.clientMutationId || ''));
@@ -430,6 +439,7 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
   }
 
   function showPicker() {
+    fanStickers.refreshControls();
     picker.hidden = false;
     loginGate.hidden = true;
     launchButton.setAttribute('aria-expanded', 'true');
@@ -561,6 +571,7 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
       addFanpageDecorationOptimistically(current.sticker, position);
       return;
     }
+    if (gameId === 'streamerFanPage' && fanpageContext.streamerId && fanStickers.accepting() && fanStickers.place(current.sticker, event.clientX, event.clientY)) return;
     const x = Math.min(1, Math.max(0, event.clientX / Math.max(1, window.innerWidth)));
     const y = Math.min(1, Math.max(0, event.clientY / Math.max(1, window.innerHeight)));
     sendAt(current.sticker, x, y).catch(() => {});
@@ -938,6 +949,379 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
       openPicker();
     }
   }, true);
+
+  // ── 팬 감정표현 스티커 붙이기(2026-12-12) ─────────────────────────────────
+  // 로그인한 팬이 스티커 1장을 디자인마다 탭 화면에 붙인다(탭당 최대 10장, 넘치면 오래된 것부터 떨어짐).
+  // 내 화면에는 놓는 순간 바로 붙고(서버 응답을 기다리지 않음), 저장은 뒤에서 한다. 공개 목록은 CDN 파일 + 실시간 이벤트.
+  const fanStickers = (() => {
+    if (gameId !== 'streamerFanPage') {
+      return { accepting: () => false, place: () => false, onContext() {}, onEvent() {}, render() {}, refreshControls() {} };
+    }
+    const FILE_BASE = 'https://storage.googleapis.com/soop-stock-market-fanpage-public/fanpage/v1/';
+    const HIDE_KEY = 'gs:fanpage:hideFanStickers';
+    const PER_TAB = 10;
+    const SEND_GAP_MS = 4500;
+    const TAB_LABELS = { home: '홈', intro: 'PPT', schedule: '주간일정표', activity: '팬 활동', content: '콘텐츠', 'video-library': '즐겨찾기', 'rolling-paper': '롤링페이퍼', memories: '기억의 순간', 'comment-up': '댓글 UP 체크', tamagotchi: '다마고치' };
+    const stage = document.createElement('div');
+    stage.id = 'game-series-fanpage-fan-stage';
+    stage.setAttribute('aria-hidden', 'true');
+    stage.hidden = true;
+    document.body.append(stage);
+
+    const boards = { 1: new Map(), 2: new Map(), 3: new Map(), 4: new Map(), 5: new Map() };
+    let enabled = true;
+    let loadedFor = '';
+    let loadToken = 0;
+    let ownKey = '';
+    let ownKeyFor = '';
+    let confirmed = null;       // 서버에 저장된 내 스티커(되돌릴 때 사용)
+    let pendingSend = null;     // { item, layout, streamerId }
+    let sendTimer = 0;
+    let lastSentAt = 0;
+    let lastMutationId = '';
+    let hidePref = false;
+    try { hidePref = localStorage.getItem(HIDE_KEY) === '1'; } catch (_) { hidePref = false; }
+    let drag = null;
+
+    // 안내·설정 칸(감정표현 창 안)
+    const controls = document.createElement('div');
+    controls.className = 'gs-fan-controls';
+    controls.hidden = true;
+    const statusLine = document.createElement('p');
+    statusLine.className = 'gs-fan-status';
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button'; removeButton.className = 'gs-fan-remove-own'; removeButton.textContent = '내 스티커 떼기';
+    const hideLabel = document.createElement('label');
+    hideLabel.className = 'gs-fan-check';
+    const hideBox = document.createElement('input'); hideBox.type = 'checkbox';
+    hideLabel.append(hideBox, document.createTextNode(' 다른 팬 스티커 숨기기 (내 화면만)'));
+    const toggleLabel = document.createElement('label');
+    toggleLabel.className = 'gs-fan-check';
+    const toggleBox = document.createElement('input'); toggleBox.type = 'checkbox';
+    toggleLabel.append(toggleBox, document.createTextNode(' 팬 스티커 받기'));
+    controls.append(statusLine, removeButton, hideLabel, toggleLabel);
+    hint.after(controls);
+
+    hideBox.checked = hidePref;
+    hideBox.addEventListener('change', () => {
+      hidePref = hideBox.checked;
+      try { localStorage.setItem(HIDE_KEY, hidePref ? '1' : '0'); } catch (_) { /* 저장 불가 시 이번 화면에만 */ }
+      render();
+    });
+    toggleBox.addEventListener('change', async () => {
+      const next = toggleBox.checked;
+      toggleBox.disabled = true;
+      try {
+        await mutateFanpageDecoration({ action: 'fan-toggle', streamerId: fanpageContext.streamerId, layout: currentLayout() || 1, enabled: next });
+        enabled = next;
+        render();
+      } catch (error) {
+        toggleBox.checked = enabled;
+        showDecorationError(error);
+      } finally { toggleBox.disabled = false; refreshControls(); }
+    });
+    removeButton.addEventListener('click', () => removeOwn());
+
+    const currentLayout = () => fanpageContext.layout || 0;
+    const currentBoard = () => boards[currentLayout()] || new Map();
+    const visibleNow = () => !!fanpageContext.streamerId && enabled && !fanpageContext.previewing && currentLayout() > 0 && !(hidePref && !fanpageContext.isStreamerOwner);
+    const accepting = () => !!fanpageContext.streamerId && !fanpageContext.isStreamerOwner && enabled && !fanpageContext.previewing && currentLayout() > 0;
+
+    async function computeOwnKey() {
+      const uid = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : '';
+      const streamerId = fanpageContext.streamerId;
+      if (!uid || !streamerId) { ownKey = ''; ownKeyFor = ''; return; }
+      const tag = `${streamerId}:${uid}`;
+      if (ownKeyFor === tag && ownKey) return;
+      const bytes = new TextEncoder().encode(`fanEmote:${streamerId}:${uid}`);
+      const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+      ownKey = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+      ownKeyFor = tag;
+      confirmed = currentBoard().get(ownKey) || confirmed;
+      render(); refreshControls();
+    }
+    onAuthStateChanged(auth, () => { computeOwnKey().catch(() => {}); });
+
+    async function loadFile() {
+      const streamerId = fanpageContext.streamerId;
+      if (!streamerId || loadedFor === streamerId) return;
+      loadedFor = streamerId;
+      const token = ++loadToken;
+      for (const board of Object.values(boards)) board.clear();
+      enabled = true; confirmed = null;
+      try {
+        const response = await fetch(`${FILE_BASE}${encodeURIComponent(streamerId)}/fan-emotes.json`, { signal: AbortSignal.timeout(4000) });
+        if (token !== loadToken) return;
+        if (response.ok) {
+          const body = await response.json();
+          if (token !== loadToken) return;
+          enabled = body.enabled !== false;
+          for (const layout of [1, 2, 3, 4, 5]) {
+            for (const item of Array.isArray(body.boards && body.boards[layout]) ? body.boards[layout] : []) {
+              if (item && typeof item.fanKey === 'string') boards[layout].set(item.fanKey, item);
+            }
+          }
+        }
+      } catch (_) { /* 파일이 없거나 못 읽으면 빈 판으로 둔다 */ }
+      if (token !== loadToken) return;
+      confirmed = ownKey ? (currentBoard().get(ownKey) || null) : null;
+      render(); refreshControls(); updatePickerHint();
+    }
+
+    function onContext() {
+      if (loadedFor !== fanpageContext.streamerId) {
+        if (!fanpageContext.streamerId) { loadedFor = ''; loadToken += 1; }
+        loadFile();
+      }
+      computeOwnKey().catch(() => {});
+      render(); refreshControls(); updatePickerHint();
+    }
+
+    // ── 탭 화면 기준 좌표 ──
+    function panelRects() {
+      const out = [];
+      document.querySelectorAll('#fanPageView [id^="fanpagePanel-"]').forEach((el) => {
+        const tab = el.id.slice('fanpagePanel-'.length);
+        if (!TAB_LABELS[tab] || el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') return;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return;
+        out.push({ tab, el, rect });
+      });
+      return out;
+    }
+    function locate(clientX, clientY) {
+      const panels = panelRects();
+      if (!panels.length) return null;
+      let hit = panels.find((p) => clientX >= p.rect.left && clientX <= p.rect.right && clientY >= p.rect.top && clientY <= p.rect.bottom);
+      if (!hit) {
+        const activeTab = document.getElementById('fanPageView')?.dataset.fanpageActiveTab;
+        hit = panels.find((p) => p.tab === activeTab) || panels[0];
+      }
+      return {
+        tab: hit.tab,
+        x: Math.round(clampUnit((clientX - hit.rect.left) / hit.rect.width) * 10000) / 10000,
+        y: Math.round(clampUnit((clientY - hit.rect.top) / hit.rect.height) * 10000) / 10000
+      };
+    }
+
+    // ── 화면 그리기: 스티커 판을 각 탭 화면 안에 넣어 화면과 함께 움직이게 한다(넘김·숨김·스크롤을 그대로 따름) ──
+    function clearLayers() { document.querySelectorAll('.gs-fan-panel-layer').forEach((el) => el.remove()); }
+    function render() {
+      if (drag) return;
+      clearLayers();
+      const show = visibleNow();
+      if (!show) return;
+      const onlyOwn = hidePref && !fanpageContext.isStreamerOwner;
+      const byTab = new Map();
+      for (const item of currentBoard().values()) {
+        if (onlyOwn && item.fanKey !== ownKey) continue;
+        if (!byTab.has(item.tab)) byTab.set(item.tab, []);
+        byTab.get(item.tab).push(item);
+      }
+      for (const [tab, items] of byTab) {
+        const panel = document.getElementById(`fanpagePanel-${tab}`);
+        if (!panel || !panel.closest('#fanPageView')) continue;
+        if (getComputedStyle(panel).position === 'static') panel.style.position = 'relative';
+        const layer = document.createElement('div');
+        layer.className = 'gs-fan-panel-layer';
+        layer.setAttribute('aria-label', '팬 감정표현 스티커');
+        for (const item of items) {
+          const el = buildItem(item);
+          if (el) layer.append(el);
+        }
+        panel.append(layer);
+      }
+    }
+    function buildItem(item) {
+      const sticker = findSticker(item.stickerId);
+      if (!sticker) return null;
+      const own = !!ownKey && item.fanKey === ownKey;
+      const el = document.createElement('div');
+      el.className = 'gs-fan-sticker';
+      el.dataset.fanKey = item.fanKey;
+      el.dataset.own = own ? 'true' : 'false';
+      el.style.left = `${(clampUnit(item.x) * 100).toFixed(2)}%`;
+      el.style.top = `${(clampUnit(item.y) * 100).toFixed(2)}%`;
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', `${sticker.alt || sticker.label}${own ? ' (내 스티커)' : ''}`);
+      el.title = own ? '내 스티커 · 끌어서 옮길 수 있어요' : sticker.label;
+      const art = document.createElement('span');
+      art.className = 'gs-fan-sticker-art';
+      styleArt(art, sticker);
+      el.append(art);
+      if (own) el.addEventListener('pointerdown', (event) => startOwnDrag(event, item, el));
+      if (fanpageContext.isStreamerOwner) {
+        el.dataset.manage = 'true';
+        const del = document.createElement('button');
+        del.type = 'button'; del.className = 'gs-fan-sticker-remove';
+        del.setAttribute('aria-label', `${sticker.label} 팬 스티커 삭제`); del.title = '이 팬 스티커 삭제'; del.textContent = '×';
+        del.addEventListener('click', (event) => { event.stopPropagation(); deleteAsStreamer(item); });
+        el.append(del);
+      }
+      return el;
+    }
+    // 팬페이지가 탭 화면을 다시 그리면 판이 사라지므로, 스티커가 있을 때만 가끔 확인해 다시 붙인다(탭 숨김 시 쉼).
+    window.setInterval(() => {
+      if (document.hidden || drag || !visibleNow() || !currentBoard().size) return;
+      const tabs = new Set([...currentBoard().values()].map((v) => v.tab));
+      for (const tab of tabs) {
+        const panel = document.getElementById(`fanpagePanel-${tab}`);
+        if (panel && !panel.querySelector(':scope > .gs-fan-panel-layer')) { render(); return; }
+      }
+    }, 600);
+
+    // ── 붙이기(내 화면 즉시, 저장은 뒤에서) ──
+    function place(sticker, clientX, clientY) {
+      if (!auth.currentUser || auth.currentUser.isAnonymous) { showLoginGate(); return true; }
+      const loc = locate(clientX, clientY);
+      if (!loc || !ownKey) return false;
+      applyOwn({ fanKey: ownKey, stickerId: sticker.id, tab: loc.tab, x: loc.x, y: loc.y, placedAt: Date.now() });
+      return true;
+    }
+
+    function applyOwn(item) {
+      const board = currentBoard();
+      const evicted = [];
+      board.set(item.fanKey, item);
+      const sameTab = [...board.values()].filter((v) => v.tab === item.tab && v.fanKey !== item.fanKey).sort((a, b) => a.placedAt - b.placedAt);
+      while (sameTab.length > PER_TAB - 1) { const old = sameTab.shift(); board.delete(old.fanKey); evicted.push(old); }
+      render(); refreshControls();
+      pendingSend = { item, layout: currentLayout(), streamerId: fanpageContext.streamerId, evicted: [...(pendingSend?.evicted || []), ...evicted] };
+      const wait = Math.max(0, lastSentAt + SEND_GAP_MS - Date.now());
+      window.clearTimeout(sendTimer);
+      sendTimer = window.setTimeout(flush, wait);
+    }
+
+    async function flush() {
+      const job = pendingSend;
+      if (!job) return;
+      pendingSend = null;
+      lastSentAt = Date.now();
+      lastMutationId = createClientEventId();
+      try {
+        await mutateFanpageDecoration({
+          action: 'fan-place', streamerId: job.streamerId, layout: job.layout, stickerId: job.item.stickerId,
+          tab: job.item.tab, x: job.item.x, y: job.item.y, clientMutationId: lastMutationId
+        });
+        confirmed = job.item;
+      } catch (error) {
+        if (error && error.code === 'functions/resource-exhausted' && !pendingSend) {
+          pendingSend = job; sendTimer = window.setTimeout(flush, SEND_GAP_MS); return;
+        }
+        if (pendingSend) return; // 더 새로운 요청이 대기 중이면 그쪽이 결과를 정한다
+        if (fanpageContext.streamerId === job.streamerId && currentLayout() === job.layout) {
+          const board = currentBoard();
+          if (confirmed) board.set(ownKey, confirmed); else board.delete(ownKey);
+          for (const old of job.evicted) board.set(old.fanKey, old);
+          render(); refreshControls();
+        }
+        showDecorationError(error);
+      }
+    }
+    window.addEventListener('pagehide', () => { if (pendingSend) { window.clearTimeout(sendTimer); flush(); } });
+
+    async function removeOwn() {
+      if (!ownKey || !currentBoard().has(ownKey)) return;
+      const streamerId = fanpageContext.streamerId; const layout = currentLayout();
+      const previous = currentBoard().get(ownKey);
+      pendingSend = null; window.clearTimeout(sendTimer);
+      currentBoard().delete(ownKey); confirmed = null; render(); refreshControls();
+      try {
+        lastMutationId = createClientEventId();
+        await mutateFanpageDecoration({ action: 'fan-remove', streamerId, layout, clientMutationId: lastMutationId });
+      } catch (error) {
+        if (fanpageContext.streamerId === streamerId && currentLayout() === layout) { currentBoard().set(ownKey, previous); confirmed = previous; render(); refreshControls(); }
+        showDecorationError(error);
+      }
+    }
+
+    async function deleteAsStreamer(item) {
+      const streamerId = fanpageContext.streamerId; const layout = currentLayout();
+      currentBoard().delete(item.fanKey); render();
+      try {
+        await mutateFanpageDecoration({ action: 'fan-delete', streamerId, layout, fanKey: item.fanKey });
+      } catch (error) {
+        if (fanpageContext.streamerId === streamerId && currentLayout() === layout) { currentBoard().set(item.fanKey, item); render(); }
+        showDecorationError(error);
+      }
+    }
+
+    // 내 스티커 끌어서 옮기기(끄는 동안은 화면 고정 위치 복사본을 움직인다)
+    function startOwnDrag(event, item, el) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const ghost = el.cloneNode(true);
+      ghost.classList.add('is-dragging');
+      ghost.style.left = `${event.clientX}px`; ghost.style.top = `${event.clientY}px`;
+      drag = { pointerId: event.pointerId, item, el, ghost, moved: false, startX: event.clientX, startY: event.clientY };
+      document.addEventListener('pointermove', onOwnMove, true);
+      document.addEventListener('pointerup', onOwnEnd, true);
+      document.addEventListener('pointercancel', onOwnCancel, true);
+    }
+    function onOwnMove(event) {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) {
+        drag.moved = true; stage.hidden = false; stage.append(drag.ghost); drag.el.style.visibility = 'hidden';
+      }
+      if (!drag.moved) return;
+      drag.ghost.style.left = `${event.clientX}px`;
+      drag.ghost.style.top = `${event.clientY}px`;
+    }
+    function finishOwn(event, cancel) {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const current = drag; drag = null;
+      current.ghost.remove(); stage.hidden = true; current.el.style.visibility = '';
+      document.removeEventListener('pointermove', onOwnMove, true);
+      document.removeEventListener('pointerup', onOwnEnd, true);
+      document.removeEventListener('pointercancel', onOwnCancel, true);
+      if (!cancel && current.moved) {
+        const loc = locate(event.clientX, event.clientY);
+        if (loc) { applyOwn({ ...current.item, tab: loc.tab, x: loc.x, y: loc.y, placedAt: Date.now() }); return; }
+      }
+      render();
+    }
+    const onOwnEnd = (event) => finishOwn(event, false);
+    const onOwnCancel = (event) => finishOwn(event, true);
+
+    // 실시간 이벤트(다른 사람의 변경)
+    function onEvent(event) {
+      const layout = Number(event.layout);
+      if (event.action === 'toggle') { enabled = event.enabled !== false; render(); refreshControls(); updatePickerHint(); return; }
+      if (!boards[layout] || typeof event.fanKey !== 'string') return;
+      const mine = !!event.clientMutationId && event.clientMutationId === lastMutationId;
+      if (event.action === 'delete') {
+        boards[layout].delete(event.fanKey);
+        if (event.fanKey === ownKey && !mine) confirmed = null;
+      } else if (event.action === 'upsert' && event.item) {
+        if (mine) { return; }
+        boards[layout].set(event.fanKey, { ...event.item, fanKey: event.fanKey });
+        for (const key of Array.isArray(event.removedKeys) ? event.removedKeys : []) boards[layout].delete(key);
+        if (event.fanKey === ownKey) confirmed = boards[layout].get(ownKey);
+      } else return;
+      if (layout === currentLayout()) { render(); refreshControls(); }
+    }
+
+    function refreshControls() {
+      const show = !!fanpageContext.streamerId;
+      controls.hidden = !show;
+      if (!show) return;
+      const own = ownKey ? currentBoard().get(ownKey) : null;
+      const owner = fanpageContext.isStreamerOwner;
+      toggleLabel.hidden = !owner;
+      toggleBox.checked = enabled;
+      hideLabel.hidden = owner;
+      hideBox.checked = hidePref;
+      removeButton.hidden = !own || owner;
+      if (owner) statusLine.textContent = enabled ? '팬이 붙인 스티커는 스티커 위의 ×로 지울 수 있어요.' : '팬 스티커 받기가 꺼져 있어요. 다시 켜면 붙어 있던 스티커가 보여요.';
+      else if (fanpageContext.previewing) statusLine.textContent = '디자인 미리보기 중에는 팬 스티커를 붙일 수 없어요.';
+      else if (!enabled) statusLine.textContent = '이 스트리머는 팬 스티커 붙이기를 꺼 두었어요. 스티커는 5초 동안만 떠요.';
+      else if (own) statusLine.textContent = `내 스티커: ${TAB_LABELS[own.tab] || own.tab} 화면에 붙어 있어요. 다시 놓으면 옮겨져요.`;
+      else statusLine.textContent = '디자인마다 내 스티커 1장을 붙일 수 있어요(한 화면에 최대 10장, 넘치면 오래된 것부터 떨어져요).';
+    }
+
+    return { accepting, place, onContext, onEvent, render, refreshControls };
+  })();
+
   window.addEventListener('game-series-emote-room-change', (event) => setRoom(event.detail?.roomId));
   window.addEventListener('streamer-fanpage-emotes-context-change', (event) => setFanpageContext(event.detail));
   window.addEventListener('resize', updateFanpageDecorationPositions);
@@ -959,6 +1343,7 @@ async function install({ appSdk, authSdk, databaseSdk, functionsSdk }) {
   else if (window.__gameSeriesEmoteRoomId) setRoom(window.__gameSeriesEmoteRoomId);
   loadCatalog().then(() => {
     renderFanpageDecorations();
+    fanStickers.render();
     subscribeToCurrentRoom();
   }).catch((error) => {
     console.error('[게임시리즈 감정표현] 카탈로그를 불러오지 못했습니다:', error);

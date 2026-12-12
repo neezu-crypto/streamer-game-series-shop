@@ -356,6 +356,90 @@
   .gs-fanpage-decoration-remove { opacity: 1; pointer-events: auto; }
 }
 
+/* ── 팬 감정표현 스티커 붙이기(2026-12-12) ── */
+#game-series-fanpage-fan-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482990;
+  pointer-events: none;
+}
+#game-series-fanpage-fan-stage[hidden] { display: none !important; }
+#game-series-fanpage-fan-stage .gs-fan-sticker { position: fixed; }
+.gs-fan-panel-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  overflow: visible;
+  pointer-events: none;
+}
+.gs-fan-sticker {
+  position: absolute;
+  width: clamp(48px, 5.4vw, 72px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.gs-fan-sticker[data-own="true"] {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.gs-fan-sticker[data-own="true"]:active,
+.gs-fan-sticker.is-dragging { cursor: grabbing; }
+.gs-fan-sticker.is-dragging { z-index: 1; opacity: .85; }
+.gs-fan-sticker-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background-color: rgba(255,255,255,.88);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 5px 9px rgba(41, 27, 60, .22));
+}
+.gs-fan-sticker[data-own="true"] .gs-fan-sticker-art { outline: 2px solid rgba(255, 190, 90, .9); outline-offset: 1px; }
+.gs-fan-sticker-remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0 0 2px;
+  border: 1px solid rgba(71, 54, 84, .2);
+  border-radius: 50%;
+  background: #fff;
+  color: #4a3c55;
+  box-shadow: 0 3px 8px rgba(25, 17, 39, .2);
+  font: 700 18px/1 Inter, Pretendard, sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.gs-fan-sticker[data-manage="true"] { pointer-events: auto; }
+.gs-fan-sticker[data-manage="true"]:hover .gs-fan-sticker-remove,
+.gs-fan-sticker[data-manage="true"]:focus-within .gs-fan-sticker-remove { opacity: 1; pointer-events: auto; }
+.gs-fan-controls { display: grid; gap: 6px; margin: 4px 0 10px; font-size: 13px; }
+.gs-fan-controls[hidden] { display: none; }
+.gs-fan-status { margin: 0; line-height: 1.5; opacity: .85; }
+.gs-fan-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.gs-fan-remove-own {
+  justify-self: start;
+  padding: 5px 12px;
+  border: 1px solid rgba(120, 100, 140, .35);
+  border-radius: 999px;
+  background: #fff;
+  color: #4a3c55;
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .gs-fan-sticker { width: 48px; }
+  .gs-fan-sticker-remove { opacity: 1; pointer-events: auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gs-emote-pop { animation: none; }
   #game-series-emote-button,
