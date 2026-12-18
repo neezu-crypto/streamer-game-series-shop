@@ -4,7 +4,7 @@
 // - 움직임은 경과 시간 기준(setTimeout·CSS 전환), 동작 줄이기면 카운트다운 숫자 애니메이션·뒤집기 전환 없음.
 import { resolveGemShopTarget, COLOR_LABELS } from './tamagotchi-logic.mjs?v=20261116-tg-dist1';
 import { createMongsil } from './tamagotchi-pet.js?v=20261202-ribbon1';
-import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-guest1';
+import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261218-free1';
 
 const STREAMER_RE = /^[a-z0-9_-]{1,64}$/;
 const ADMIN_TARGET_KEY = 'twPhotoAdminTarget';

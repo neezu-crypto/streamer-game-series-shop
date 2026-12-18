@@ -8,7 +8,7 @@ import {
   resolveTrainState, trainTotal, learnableIds, trainSignature, getTrainRequestId, clearRequestId,
   shouldDiscardRequestId, trainErrorMessage, renameErrorMessage, farmUrl, COLOR_LABELS,
 } from './tamagotchi-logic.mjs?v=20261115-tg-rename1';
-import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261130-guest1';
+import { petEmptyCard, previewPet, lockPreview, previewNote, PREVIEW_PET_ID, noPet } from './tamagotchi-empty.js?v=20261218-free1';
 
 const REQUEST_KEY = 'tamagotchiTrainRequest';
 const RENAME_PARAM_RE = /^p_[0-9a-f]{20}$/;

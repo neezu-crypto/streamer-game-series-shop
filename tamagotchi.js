@@ -35,7 +35,9 @@ const REQUEST_KEY = 'tamagotchiAdoptRequest';
 
 const state = { user: null, publicSpecies: [], server: null, error: '', loading: true, busy: false, speciesId: '', color: '', gift: null };
 // 선물 모드: 팬페이지의 "다마고치 선물" 버튼이 ?gift=<스트리머 아이디>로 연다. 로그인한 팬이 자기 통합 캐시로 대신 분양한다.
-const GIFT_TARGET_ID = (() => {
+//  2026-12-18 무료화: 분양은 스트리머 본인만 무료(3마리까지)라 선물 분양은 없어졌다. ?gift= 주소로 들어와도 일반 분양소로 보인다.
+const FREE_PET_MAX = 3;
+const GIFT_TARGET_ID = '' && (() => {
   try { const id = String(new URLSearchParams(location.search).get('gift') || '').trim().toLowerCase(); return /^[a-z0-9_-]{1,64}$/.test(id) ? id : ''; } catch (_) { return ''; }
 })();
 const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -354,7 +356,7 @@ function renderInfo(server, pub) {
   facts.append(el('h3', 'tg-block-title', '정보'));
   const dl = el('dl', 'tg-facts');
   const rows = [
-    ['분양비', starterFree() ? '첫 친구는 무료 · 두 번째부터 ' + cashText(server.adoptCash) : `${cashText(server.adoptCash)} · 스트리머의 첫 친구는 무료`],
+    ['분양비', `무료 · 팬페이지당 ${FREE_PET_MAX}마리까지`],
     ['함께 지내는 곳', pub.info.home],
     ['돌봐 주는 사람', pub.info.care],
     ['컨디션', pub.info.stats],
@@ -364,8 +366,7 @@ function renderInfo(server, pub) {
     ['이름 바꾸기', `분양할 때 직접 지어요 · 이후 바꾸기는 ${cashText(10)}`],
     ['하트 보석', '돌보다 보면 가끔 나와 팬페이지 금고에 모여요 · 보석 상점에서 꾸미기·간식으로 써요'],
     ['다마고치 마을', '훈련소·보석 상점·펫 병원·몽글필름·공원에 데려갈 수 있어요'],
-    ['선물', '팬도 인증 스트리머 팬페이지의 "🎁 스트리머에게 선물"로 분양해 줄 수 있어요'],
-    ['환불', '한 번 맞이한 친구의 분양비는 환불되지 않아요'],
+    ['선물', '팬은 인증 스트리머 팬페이지의 "🎁 스트리머에게 선물"로 재주·이름을 선물할 수 있어요'],
   ];
   rows.forEach(([k, v]) => { dl.append(el('dt', '', k), el('dd', '', v)); });
   facts.append(dl);
@@ -380,7 +381,7 @@ function renderInfo(server, pub) {
   }
 
   const cta = el('div', 'tg-cta');
-  const adopt = el('button', 'tg-button tg-button-primary tg-cta-button', GIFT_TARGET_ID ? `🎁 ${pub.name} 선물하기 · ${cashText(server.adoptCash)}` : `${pub.name} 맞이하기 · ${starterFree() ? '무료' : '분양비 ' + cashText(server.adoptCash)}`); adopt.type = 'button';
+  const adopt = el('button', 'tg-button tg-button-primary tg-cta-button', GIFT_TARGET_ID ? `🎁 ${pub.name} 선물하기 · ${cashText(server.adoptCash)}` : `${pub.name} 맞이하기 · 무료`); adopt.type = 'button';
   adopt.addEventListener('click', () => startAdopt(server.id, { color: state.color, name: '' }));
   cta.append(adopt);
   info.replaceChildren(head, colors, facts, inter, cta);
@@ -389,8 +390,8 @@ function renderInfo(server, pub) {
 // ---------- 구매 흐름 ----------
 // 인증 스트리머 본인의 첫 펫은 무료(서버가 다시 판정). 선물·두 번째부터는 카탈로그 가격.
 function starterFree() { return !GIFT_TARGET_ID && state.server?.viewer?.starterFree === true; }
-function adoptPrice(server) { return starterFree() ? 0 : server.adoptCash; }
-function priceLabel(server) { return starterFree() ? '무료(첫 친구)' : cashText(server.adoptCash); }
+function adoptPrice() { return 0; }
+function priceLabel() { return '무료'; }
 
 function currentState(server) {
   if (GIFT_TARGET_ID) {
@@ -428,12 +429,17 @@ function startAdopt(speciesId, selection) {
   }
   if (flow === 'verify') {
     saveIntent({ speciesId, ...selection });
-    openDialog([...heading('스트리머 인증 후 맞이할 수 있어요', '새 가족은 인증 스트리머의 팬페이지에서 팬들과 함께 지내요. 스트리머 인증을 마치면 이어서 진행할게요. 팬이라면 응원하는 스트리머 팬페이지의 "🎁 스트리머에게 선물" 버튼으로 다마고치를 선물할 수 있어요.'),
+    openDialog([...heading('스트리머 인증 후 맞이할 수 있어요', '새 가족은 인증 스트리머의 팬페이지에서 팬들과 함께 지내요. 스트리머 인증을 마치면 이어서 진행할게요. 팬이라면 응원하는 스트리머 팬페이지의 "🎁 스트리머에게 선물" 버튼으로 다마고치에게 재주·이름을 선물할 수 있어요.'),
       actionButton('스트리머 인증하기', () => { $('tgDialog').close(); window.openShopLoginModal?.({ streamer: true }); })]);
     return;
   }
   if (flow === 'admin') {
     openDialog([...heading('관리자 계정이에요', '관리자는 아래 "관리자 도구"의 테스트 분양을 사용해 주세요. 결제 분양은 해당 팬페이지의 인증 스트리머 계정으로만 할 수 있어요.')]);
+    return;
+  }
+  //  인증 스트리머인데 무료 자리가 없으면(이미 3마리) 결제 대신 상한 안내
+  if (flow === 'ready' && !starterFree()) {
+    openDialog([...heading(`다마고치는 ${FREE_PET_MAX}마리까지 함께 지낼 수 있어요`, `팬페이지마다 최대 ${FREE_PET_MAX}마리까지 무료로 맞이할 수 있어요. 지금 친구들과 즐겁게 지내 주세요!`)]);
     return;
   }
   if (flow === 'charge') {
@@ -476,14 +482,11 @@ function openConfirm(server, selection) {
   const nameError = el('p', 'tg-field-error'); nameError.setAttribute('role', 'alert');
   const summary = el('p', 'tg-summary');
   summary.append(gift ? '선물 · 내 통합 캐시 ' : '분양비 ', el('strong', '', gift ? cashText(server.adoptCash) : priceLabel(server)), ` · ${streamer.nickname || streamer.id} 팬페이지에서 함께 지내요`);
-  const free = !gift && starterFree();
-  const notice = el('p', 'tg-notice', (free
-    ? '첫 친구는 무료예요. 색과 이름은 지금 직접 골라요. 색은 나중에 바꿀 수 없고, 이름은 ' + cashText(10) + '로 바꿀 수 있어요.'
-    : '분양은 한 번 맞이하면 되돌릴 수 없어서 분양비는 환불되지 않아요. 결제 오류나 이중 차감은 자동으로 환불돼요.') + ' 훈련소에서 새로운 상호작용을 더 배울 수 있어요(유료).');
+  const notice = el('p', 'tg-notice', `분양은 무료예요(팬페이지당 ${FREE_PET_MAX}마리까지). 색과 이름은 지금 직접 골라요. 색은 나중에 바꿀 수 없고, 이름은 ` + cashText(10) + '로 바꿀 수 있어요. 훈련소에서 새로운 상호작용을 더 배울 수 있어요(유료).');
   const agreeLabel = el('label', 'tg-agree'); const agree = el('input'); agree.type = 'checkbox';
-  agreeLabel.append(agree, el('span', '', free ? '색은 바꿀 수 없고 이름 바꾸기는 유료라는 안내를 확인했어요' : '분양비는 환불되지 않는다는 안내를 확인했어요'));
+  agreeLabel.append(agree, el('span', '', '색은 바꿀 수 없고 이름 바꾸기는 유료라는 안내를 확인했어요'));
   const status = el('p', 'tg-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-  const pay = el('button', 'tg-button tg-button-primary', gift ? `내 캐시 ${cashText(server.adoptCash)}로 ${pub.name} 선물하기` : `${pub.name} 맞이하기 · ${free ? '무료' : cashText(server.adoptCash)}`); pay.type = 'button'; pay.disabled = true;
+  const pay = el('button', 'tg-button tg-button-primary', gift ? `내 캐시 ${cashText(server.adoptCash)}로 ${pub.name} 선물하기` : `${pub.name} 맞이하기 · 무료`); pay.type = 'button'; pay.disabled = true;
 
   function sync() {
     img.src = picked().image; img.alt = `${pub.name} ${picked().label}`;
@@ -508,7 +511,7 @@ function openConfirm(server, selection) {
       if (result.status !== 'adopted') throw new Error('분양 결과를 확인하지 못했어요.');
       clearRequestId(sessionStorage, REQUEST_KEY); clearIntent();
       state.server.balanceCash = Number(result.remainingCash) || 0;
-      if (result.starter && state.server.viewer) state.server.viewer.starterFree = false;
+      void reload({ silent: true }); // 3마리 상한 여부 다시 받기
       state.busy = false; $('tgDialogClose').disabled = false;
       renderBalance();
       showSuccess(pub, picked(), name.value, streamer, state.server.balanceCash, gift);
