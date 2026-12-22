@@ -497,6 +497,7 @@ function openConfirm(server, selection) {
   }
   nameInput.addEventListener('input', sync); agree.addEventListener('change', sync);
 
+  void loadCelebration();
   pay.addEventListener('click', async () => {
     if (state.busy) return;
     const name = normalizeNickname(nameInput.value, pub.name);
@@ -534,10 +535,26 @@ function openConfirm(server, selection) {
   sync();
 }
 
-function showSuccess(pub, color, name, streamer, remaining, gift = false) {
+// 분양 축하 연출. 불러오지 못하면 아래의 간단한 결과 창을 보여 준다.
+const CELEBRATION_URL = './tamagotchi-celebration.js?v=20261222-adopt1';
+const loadCelebration = () => import(CELEBRATION_URL).then((m) => { m.prepareAdoptCelebration(); return m; }).catch(() => null);
+async function showSuccess(...args) {
+  const [pub, color, rawName, streamer, , gift = false] = args;
+  const name = rawName || pub.name; const owner = streamer.nickname || streamer.id;
+  const fx = await Promise.race([loadCelebration(), new Promise((done) => setTimeout(done, 2500, null))]);
+  if (!fx || pub.id !== 'mongsil') { showSuccessDialog(...args); return; }
+  $('tgDialog').close();
+  fx.playAdoptCelebration({
+    createMongsil, color: color.id, name, reduced: reducedMotion, sound: fx.celebrationSound(sound),
+    eyebrow: gift ? `${owner}님에게 선물했어요!` : '새 가족이 생겼어요!',
+    message: gift ? '이제 팬들과 함께 돌볼 수 있어요' : '팬페이지에서 바로 만날 수 있어요',
+    buttonText: gift ? '팬페이지로 가기' : '내 팬페이지로 가기', href: `${farmUrl(streamer.id)}/tamagotchi`, backText: '분양소로 돌아가기',
+  });
+}
+function showSuccessDialog(pub, color, name, streamer, remaining, gift = false) {
   const art = el('div', 'tg-confirm-art'); const img = document.createElement('img');
   img.src = color.image; img.alt = `${pub.name} ${color.label}`; img.width = 200; img.height = 176; art.append(img);
-  const go = el('a', 'tg-button tg-button-primary', gift ? `${streamer.nickname || streamer.id} 팬페이지로 가기` : '내 팬페이지로 가기'); go.href = farmUrl(streamer.id);
+  const go = el('a', 'tg-button tg-button-primary', gift ? `${streamer.nickname || streamer.id} 팬페이지로 가기` : '내 팬페이지로 가기'); go.href = `${farmUrl(streamer.id)}/tamagotchi`;
   const back = el('button', 'tg-button', '분양소로 돌아가기'); back.type = 'button'; back.addEventListener('click', () => $('tgDialog').close());
   openDialog([
     el('p', 'eyebrow section-eyebrow', 'DONE'), el('h2', 'tg-dialog-title', gift ? '다마고치를 선물했어요!' : '새 가족이 생겼어요!'),
