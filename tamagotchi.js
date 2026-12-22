@@ -536,7 +536,7 @@ function openConfirm(server, selection) {
 }
 
 // 분양 축하 연출. 불러오지 못하면 아래의 간단한 결과 창을 보여 준다.
-const CELEBRATION_URL = './tamagotchi-celebration.js?v=20261222-adopt1';
+const CELEBRATION_URL = './tamagotchi-celebration.js?v=20261222-adopt2';
 const loadCelebration = () => import(CELEBRATION_URL).then((m) => { m.prepareAdoptCelebration(); return m; }).catch(() => null);
 async function showSuccess(...args) {
   const [pub, color, rawName, streamer, , gift = false] = args;

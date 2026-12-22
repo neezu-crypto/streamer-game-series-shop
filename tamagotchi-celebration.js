@@ -2,6 +2,7 @@
 // playAdoptCelebration({ createMongsil, color, name, ... })
 //  - landing(): 끝날 때 펫이 내려앉을 요소를 돌려준다. 없으면 부드럽게 사라진다.
 //  - href: 주 버튼이 이동할 주소(새 페이지가 뜰 때까지 화면 유지), backText: 보조 버튼(닫기) 문구
+import { createSound, SOUNDS } from './tamagotchi-sound.js?v=20261113-tg-opt1';
 const FONT_URL = new URL('../streamer-fanpage/assets/fonts/Jua-Regular.woff2', import.meta.url).href;
 // 상자가 떨어짐 → 들썩 → 뚜껑을 머리에 얹고 빼꼼 → 쏙 → 팡! 뛰어나옴 → 이름 공개. 서버 호출 없음.
 const LINE = '#764C37';
@@ -64,9 +65,22 @@ const css = `
 function addCss() { if (!document.getElementById('ac-css')) { const s = document.createElement('style'); s.id = 'ac-css'; s.textContent = css; document.head.append(s); } }
 export function prepareAdoptCelebration() { addCss(); document.fonts?.load('20px TgJua', '가').catch(() => {}); }
 
-// 연출 장면 → 기존 효과음
-const SFX = { land: 'step', wiggle: 'step', peek: 'talk', burst: 'play', name: 'bonus', pet: 'gem', leave: 'step', home: 'step' };
-export const celebrationSound = (sound) => (scene) => { if (SFX[scene]) sound.once(SFX[scene], 60); };
+// 연출 장면 → 소리. OWN은 연출 전용 음량이라 돌보기 쪽 같은 소리에는 영향이 없다. 상자 소리 출처: Pixabay(상업 이용 가능, 표기 불필요)
+const SFX = { peek: 'talk', name: 'bonus', pet: 'gem', home: 'step' };
+const OWN = {
+  land: { file: 'box-land', vol: 0.092 }, wiggle1: { file: 'box-shake-1', vol: 1.7 }, wiggle2: { file: 'box-shake-2', vol: 1.7 },
+  burst: { file: '../sfx/play', vol: 0.9 }, // 놀기 소리(기본 0.3)를 3배로
+  leave: { file: '../../../../streamer-fanpage/assets/sounds/cat-paw-close', vol: 0.2 }, // 팬페이지 모달 닫기 소리(팬페이지 기본 음량 20%)
+};
+for (const { file, vol } of Object.values(OWN)) SOUNDS[file] = { vol };
+export function celebrationSound(sound) {
+  const own = createSound(); let shakes = 0; // 소리 끄기 설정은 저장된 값을 함께 따른다
+  if (own.enabled()) Object.values(OWN).forEach(({ file }) => own.load(file));
+  return (scene) => {
+    const o = OWN[scene === 'wiggle' ? `wiggle${++shakes}` : scene];
+    if (o) own.once(o.file, 60); else if (SFX[scene]) sound.once(SFX[scene], 60);
+  };
+}
 
 export function playAdoptCelebration({ createMongsil, color = 'cream', name = '몽실이', eyebrow = '새 가족이 생겼어요!', message = '다른 탭에서는 페이지를 돌아다녀요', buttonText = '돌보러 가기', date = new Date(), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, sound = () => {}, onClose = () => {}, landing = null, href = '', backText = '' }) {
   const c = THEME[color] || THEME.cream;
