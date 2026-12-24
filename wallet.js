@@ -264,19 +264,23 @@ function renderLedger(items) {
     const kind = String(item.kind || '');
     const chestPurchase = kind === 'treasureChestPurchase';
     const chestCancellation = kind === 'treasureChestCancellation';
+    const sponsorPurchase = kind === 'lifeGameSponsorPurchase';
+    const sponsorRefund = kind === 'lifeGameSponsorRefund';
     const voucherKind = kind === 'baeminVoucherCharge';
     const bankKind = kind === 'bankTransferCharge' || kind === 'bankTransferRefund' || voucherKind;
-    const positive = kind === 'starBalloonCharge' || kind === 'bankTransferCharge' || voucherKind || chestCancellation;
+    const positive = kind === 'starBalloonCharge' || kind === 'bankTransferCharge' || voucherKind || chestCancellation || sponsorRefund;
     const cashAmount = Number(item.cashAmount || 0);
     const title = chestPurchase
       ? `보물상자 ${Number(item.paidChestCount || 0)}개 구매${Number(item.bonusChestCount || 0) ? ` · 보너스 ${Number(item.bonusChestCount).toLocaleString('ko-KR')}개` : ''}`
       : chestCancellation
         ? `보물상자 ${Number(item.chestCount || 0)}개 취소`
+        : sponsorPurchase ? '인생게임 스트리머 홍보 신청'
+        : sponsorRefund ? '인생게임 스트리머 홍보 환불'
         : voucherKind ? '배민상품권 충전 승인'
         : bankKind ? (positive ? '계좌이체 충전 승인' : '계좌이체 환불 완료')
           : (positive ? '별풍선 충전 승인' : 'SOOP 반환 완료');
-    const badge = chestPurchase ? '구매' : chestCancellation ? '취소' : (positive ? '지급' : '반환');
-    return `<article class="wallet-list-row"><div><strong>${positive ? '+' : '−'}${cashAmount.toLocaleString('ko-KR')}캐시</strong><span>${title} · ${bankKind ? `${Number(item.amountKrw || 0).toLocaleString('ko-KR')}원` : `별풍선 ${Number(item.starCount || 0).toLocaleString('ko-KR')}개`} · ${formatDate(item.createdAt)}</span></div><b class="wallet-status-pill ${positive ? 'approved' : 'refunded'}">${badge}</b></article>`;
+    const badge = chestPurchase || sponsorPurchase ? '구매' : sponsorRefund ? '환불' : chestCancellation ? '취소' : (positive ? '지급' : '반환');
+    return `<article class="wallet-list-row"><div><strong>${positive ? '+' : '−'}${cashAmount.toLocaleString('ko-KR')}캐시</strong><span>${title} · ${sponsorPurchase || sponsorRefund ? '' : `${bankKind ? `${Number(item.amountKrw || 0).toLocaleString('ko-KR')}원` : `별풍선 ${Number(item.starCount || 0).toLocaleString('ko-KR')}개`} · `}${formatDate(item.createdAt)}</span></div><b class="wallet-status-pill ${positive ? 'approved' : 'refunded'}">${badge}</b></article>`;
   }).join('');
 }
 
