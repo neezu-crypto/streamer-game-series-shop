@@ -191,3 +191,8 @@
 .cm-share-body, .cm-share-link { min-width: 0; }
 .cm-tags i { font-size: 12px; }
 .cm-target small { font-size: 12px; }
+
+/* 개인 서버 대여(server-rental.html) */
+.cm-submit-row a { display: inline-flex; align-items: center; justify-content: center; }
+.cm-submit-row [hidden] { display: none; }
+.cm-main > section + section { margin-top: 32px; }

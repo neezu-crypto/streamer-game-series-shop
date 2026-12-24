@@ -262,6 +262,10 @@ function renderLedger(items) {
   }
   host.innerHTML = items.map((item) => {
     const kind = String(item.kind || '');
+    if (item.type === 'server_rental' || item.type === 'server_rental_refund') {
+      const back = item.type === 'server_rental_refund';
+      return `<article class="wallet-list-row"><div><strong>${back ? '+' : '−'}${Math.abs(Number(item.balanceDelta) || 0).toLocaleString('ko-KR')}캐시</strong><span>몽글월드 개인 서버 ${back ? '환불' : '대여'} · ${formatDate(item.createdAt)}</span></div><b class="wallet-status-pill ${back ? 'approved' : 'refunded'}">${back ? '환불' : '구매'}</b></article>`;
+    }
     const chestPurchase = kind === 'treasureChestPurchase';
     const chestCancellation = kind === 'treasureChestCancellation';
     const sponsorPurchase = kind === 'lifeGameSponsorPurchase';
