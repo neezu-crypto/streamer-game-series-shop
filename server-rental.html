@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f1eb">
-  <meta name="description" content="몽글월드 개인 서버를 통합 캐시로 바로 빌려요">
+  <meta name="description" content="몽글월드 개인 서버를 통합 캐시로 빌려요">
   <title>몽글월드 개인 서버 대여 — 게임 시리즈</title>
   <script type="module" src="./maintenance-admin-gate.js?v=20261202-onyu"></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="commission.css?v=20261225-r1">
   <script src="https://developers.kakao.com/sdk/js/kakao.js"></script>
   <script type="module" src="shop-login.js?v=20261128-kit4"></script>
-  <script type="module" src="server-rental.js?v=20261225-r1"></script>
+  <script type="module" src="server-rental.js?v=20261225-r2"></script>
 </head>
 <body class="cm-page">
   <header class="site-header">
@@ -31,8 +31,8 @@
   <main class="cm-main">
     <section class="cm-hero">
       <p class="eyebrow section-eyebrow">MONGEUL WORLD</p>
-      <h1>몽글월드 개인 서버,<br><em>캐시로 바로 빌려요.</em></h1>
-      <p>스트리머 한 명에 서버 하나예요. 스트리머도 시청자도 빌릴 수 있고, 결제하면 바로 열려요. 서버에서 누가 무엇을 할 수 있는지는 그 스트리머가 정해요.</p>
+      <h1>몽글월드 개인 서버,<br><em>우리끼리 쓰는 섬이에요.</em></h1>
+      <p>스트리머 한 명에 서버 하나예요. 스트리머도 시청자도 빌릴 수 있어요. 서버에서 누가 무엇을 할 수 있는지는 그 스트리머가 정해요.</p>
       <div class="cm-hero-stats">
         <span class="cm-chip cm-chip-hot">10명 · 24시간 30캐시(3,000원)</span>
         <span id="srBalance" class="cm-chip" hidden></span>
@@ -40,6 +40,7 @@
     </section>
     <p id="srClosed" class="cm-closed" role="status" hidden></p>
     <section id="srDone" class="cm-done" tabindex="-1" hidden></section>
+    <section id="srWish" class="cm-done" hidden></section>
     <div id="srForm" class="cm-form" hidden>
       <h2 class="cm-step"><i>1</i>누구의 서버인가요?</h2>
       <p id="srPicked" class="cm-note" role="status"></p>
@@ -50,19 +51,19 @@
       <input id="srId" type="text" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false">
       <div class="cm-submit-row"><button id="srCheck" class="cm-ghost" type="button">이 스트리머로 하기</button></div>
       <div id="srOptions" class="cm-form" hidden>
-        <h2 class="cm-step"><i>2</i>무엇을 할까요?</h2>
+        <h2 class="cm-step"><i>2</i><span id="srStep">무엇을 할까요?</span></h2>
         <div id="srKinds" class="cm-chip-group" role="group" aria-label="대여 종류"></div>
         <div id="srSizeRow" class="cm-option-row"><span>함께할 인원<small>10명 단위, 최대 30명</small></span><div class="cm-stepper"><button id="srSizeMinus" type="button" aria-label="인원 줄이기">−</button><output id="srSize"></output><button id="srSizePlus" type="button" aria-label="인원 늘리기">+</button></div></div>
         <div id="srDaysRow" class="cm-option-row"><span>시간<small>24시간 단위, 앞으로 최대 30일</small></span><div class="cm-stepper"><button id="srDaysMinus" type="button" aria-label="시간 줄이기">−</button><output id="srDays"></output><button id="srDaysPlus" type="button" aria-label="시간 늘리기">+</button></div></div>
         <p id="srNote" class="cm-note"></p>
-        <label class="cm-check"><input id="srAgree" type="checkbox"> <span>결제하면 바로 시작되고, 서버가 비어 있어도 시간은 흐른다는 것을 확인했어요. <small>환불 기준은 <a href="terms.html#server-rental" target="_blank" rel="noopener">이용약관</a>에 있어요.</small></span></label>
+        <label id="srAgreeRow" class="cm-check"><input id="srAgree" type="checkbox"> <span>결제하면 바로 시작되고, 서버가 비어 있어도 시간은 흐른다는 것을 확인했어요. <small>환불 기준은 <a href="terms.html#server-rental" target="_blank" rel="noopener">이용약관</a>에 있어요.</small></span></label>
         <div class="cm-submit-row"><button id="srBuy" class="cm-primary" type="button">대여하기</button><a id="srCharge" class="cm-ghost" href="customer-center.html" hidden>캐시 충전하기</a></div>
       </div>
       <p id="srError" class="cm-note" role="alert"></p>
     </div>
     <section><h2>지금 열린 개인 서버</h2><div id="srList" class="cm-list" aria-live="polite"><p class="cm-note">불러오는 중이에요…</p></div></section>
     <section id="srMine" hidden><h2>내 대여 내역</h2><div id="srOrders" class="cm-list"></div></section>
-    <section id="srAdmin" hidden><h2>관리자</h2><p id="srAdminState" class="cm-note" role="status"></p><div class="cm-submit-row"><button id="srToggle" class="cm-ghost" type="button"></button></div></section>
+    <section id="srAdmin" hidden><h2>관리자</h2><p id="srAdminState" class="cm-note" role="status"></p><div class="cm-submit-row"><button id="srToggle" class="cm-ghost" type="button"></button><button id="srWishToggle" class="cm-ghost" type="button"></button></div><h3 id="srWishCount"></h3><div id="srWishes" class="cm-list"></div></section>
   </main>
   <footer class="site-footer">
     <p>스트리머 게임 시리즈 상점 <span>·</span> 개인 서버 대여<br><small class="footer-copyright">© 2026 STREAMER SERIES · All rights reserved · 무단 복제·재배포 금지</small></p>
